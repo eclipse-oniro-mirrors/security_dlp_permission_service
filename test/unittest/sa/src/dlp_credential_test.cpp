@@ -365,9 +365,10 @@ HWTEST_F(DlpCredentialTest, DlpCredentialTest005, TestSize.Level1)
     EXPECT_EQ(DLP_SERVICE_ERROR_CREDENTIAL_BUSY, QueryRequestIdle());
 
     DlpPackPolicyCallback(requestId--, DLP_OK, nullptr);
-    DLP_EncPolicyData params;
+    DLP_EncPolicyData params = {};
     DlpPackPolicyCallback(requestId--, DLP_OK, &params);
     params.data = (uint8_t *)HcMalloc(MALLOC_SIZE, MALLOC_VAL);
+    params.dataLen = MALLOC_SIZE;
     DlpPackPolicyCallback(requestId--, DLP_OK, &params);
     params.featureName = (char *)HcMalloc(MALLOC_SIZE, MALLOC_VAL);
     DlpPackPolicyCallback(requestId--, DLP_OK, &params);
@@ -381,7 +382,6 @@ HWTEST_F(DlpCredentialTest, DlpCredentialTest005, TestSize.Level1)
     for (uint64_t i = 0; i < MAX_REQUEST_NUM; i++) {
         (void)GetCallbackFromRequestMap(i, info);
     }
-    delete info.callback;
     info.callback = nullptr;
 }
 
@@ -411,7 +411,7 @@ HWTEST_F(DlpCredentialTest, DlpCredentialTest006, TestSize.Level1)
  */
 HWTEST_F(DlpCredentialTest, DlpCredentialTest007, TestSize.Level1)
 {
-    DLP_PackPolicyParams packPolicy;
+    DLP_PackPolicyParams packPolicy = {};
     FreeDlpPackPolicyParams(packPolicy);
 
     packPolicy.featureName = (char *)HcMalloc(MALLOC_SIZE, MALLOC_VAL);
@@ -506,7 +506,7 @@ HWTEST_F(DlpCredentialTest, DlpCredentialTest009, TestSize.Level1)
  */
 HWTEST_F(DlpCredentialTest, DlpCredentialTest010, TestSize.Level1)
 {
-    DLP_EncPolicyData encPolicy;
+    DLP_EncPolicyData encPolicy = {};
     FreeDLPEncPolicyData(encPolicy);
 
     encPolicy.featureName = (char *)HcMalloc(MALLOC_SIZE, MALLOC_VAL);
@@ -546,7 +546,7 @@ HWTEST_F(DlpCredentialTest, DlpCredentialTest010, TestSize.Level1)
  */
 HWTEST_F(DlpCredentialTest, DlpCredentialTest011, TestSize.Level1)
 {
-    DLP_RestorePolicyData outParams;
+    DLP_RestorePolicyData outParams = {};
     sptr<IDlpPermissionCallback> stub = new (std::nothrow) DlpPermissionAsyncStubTest();
     outParams.dataLen = DLP_RESTORE_POLICY_DATA_LEN + 1;
     PermissionPolicy policyInfo;
@@ -607,7 +607,6 @@ HWTEST_F(DlpCredentialTest, DlpRestorePolicyCallbackCheck01, TestSize.Level1)
     EXPECT_EQ(DLP_OK, res);
     res = DlpRestorePolicyCallbackCheck(callback, accountType, errorCode, nullptr, policyInfo);
     EXPECT_EQ(DLP_SERVICE_ERROR_VALUE_INVALID, res);
-    delete callback;
 }
 
 /**
@@ -622,7 +621,9 @@ HWTEST_F(DlpCredentialTest, AdapterData01, TestSize.Level1)
     offlineCert.push_back(0);
     bool isOwner = true;
     unordered_json jsonObj;
-    DLP_EncPolicyData encPolicy;
+    DLP_EncPolicyData encPolicy = {};
+    uint8_t testAccountId[] = "test_account";
+    encPolicy.receiverAccountInfo.accountId = testAccountId;
 
     int32_t res = AdapterData(offlineCert, isOwner, jsonObj, encPolicy);
     EXPECT_NE(res, DLP_OK);
