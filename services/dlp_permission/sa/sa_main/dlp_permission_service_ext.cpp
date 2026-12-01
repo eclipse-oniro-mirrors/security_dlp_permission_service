@@ -353,7 +353,7 @@ int32_t DlpPermissionService::SandConfigOperateCheck(SandboxConfigOperationEnum 
         return DLP_SERVICE_ERROR_VALUE_INVALID;
     }
     if (operationEnum == ADD && originalTokenId != tokenId) {
-        int32_t uid = IPCSkeleton::GetCallingUid();
+        int32_t uid = IPCSkeleton::GetCallingAppUid();
         DlpSandboxInfo info;
         result = observer->GetSandboxInfo(uid, info);
         if (!result) {

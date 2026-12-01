@@ -1381,7 +1381,7 @@ int32_t DlpPermissionService::QueryDlpFileAccess(DLPPermissionInfoParcel& permIn
         DLP_LOG_ERROR(LABEL, "Forbid called by a non-sandbox app");
         return DLP_SERVICE_ERROR_API_ONLY_FOR_SANDBOX_ERROR;
     }
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     DLPFileAccess dlpFileAccess = DLPFileAccess::NO_PERMISSION;
     uint32_t atomicDlpFileAccess = 0;
     int32_t res = observer->QueryDlpFileAccessByUid(dlpFileAccess, atomicDlpFileAccess, uid);
@@ -1407,7 +1407,7 @@ int32_t DlpPermissionService::IsInDlpSandbox(bool& inSandbox)
     if (observer == nullptr) {
         return DLP_SERVICE_ERROR_VALUE_INVALID;
     }
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     int32_t res = observer->IsInDlpSandbox(inSandbox, uid);
     return res;
 }
@@ -1537,7 +1537,7 @@ int32_t DlpPermissionService::RegisterOpenDlpFileCallback(const sptr<IRemoteObje
         DLP_LOG_ERROR(LABEL, "get callerBundleName error");
         return DLP_SERVICE_ERROR_VALUE_INVALID;
     }
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     int32_t userId;
     if (GetUserIdFromUid(uid, &userId) != 0) {
         DLP_LOG_ERROR(LABEL, "GetUserIdFromUid error");
@@ -1636,7 +1636,7 @@ int32_t DlpPermissionService::SetRetentionState(const std::vector<std::string>& 
     RetentionInfo info;
     info.tokenId = IPCSkeleton::GetCallingTokenID();
     std::set<std::string> docUriSet(docUriVec.begin(), docUriVec.end());
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     bool hasRead = false;
     if (!observer->GetSandboxHasRead(uid, hasRead)) {
         DLP_LOG_ERROR(LABEL, "Can not found sandbox info");
@@ -1701,7 +1701,7 @@ bool DlpPermissionService::RemoveRetentionInfo(std::vector<RetentionSandBoxInfo>
         DLP_LOG_ERROR(LABEL, "observer is nullptr");
         return false;
     }
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     int32_t userId;
     if (GetUserIdFromUid(uid, &userId) != 0) {
         DLP_LOG_ERROR(LABEL, "get GetUserIdFromUid error");
