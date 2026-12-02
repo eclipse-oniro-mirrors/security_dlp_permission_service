@@ -1519,15 +1519,15 @@ HWTEST_F(DlpPermissionServiceTest, SetRetentionState001, TestSize.Level1)
 
     std::vector<std::string> docUriVec;
     docUriVec.push_back("hh");
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t appUid = IPCSkeleton::GetCallingAppUid();
     int32_t userId;
     ASSERT_EQ(GetUserIdFromUid(INCORRECT_UID, &userId), -1);
-    uid = uid == INCORRECT_UID ? uid + 1 : uid;
-    GetUserIdFromUid(uid, &userId);
-    userId = uid == INCORRECT_UID ? INCORRECT_UID : userId;
+    appUid = appUid == INCORRECT_UID ? appUid + 1 : appUid;
+    GetUserIdFromUid(appUid, &userId);
+    userId = appUid == INCORRECT_UID ? INCORRECT_UID : userId;
     DlpSandboxInfo appInfo;
     appInfo = {
-        .uid = uid,
+        .uid = appUid,
         .userId = userId,
         .appIndex = 0,
         .bundleName = "testbundle1",

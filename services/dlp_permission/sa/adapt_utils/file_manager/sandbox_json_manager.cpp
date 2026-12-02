@@ -338,7 +338,7 @@ int32_t SandboxJsonManager::ClearUnreservedSandbox(int32_t isNotMatch)
 
 bool SandboxJsonManager::GetUserIdByUid(int32_t& userId)
 {
-    int32_t uid = IPCSkeleton::GetCallingUid();
+    int32_t uid = IPCSkeleton::GetCallingAppUid();
     return GetUserIdFromUid(uid, &userId) == 0;
 }
 

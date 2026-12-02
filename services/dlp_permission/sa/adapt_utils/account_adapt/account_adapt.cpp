@@ -37,8 +37,8 @@ using OHOS::AccountSA::DomainAccountInfo;
 
 int32_t GetCallingUserId(void)
 {
-    int32_t callingUid = OHOS::IPCSkeleton::GetCallingUid();
-    return (callingUid / UID_TRANSFORM_DIVISOR);
+    int32_t callingAppUid = OHOS::IPCSkeleton::GetCallingAppUid();
+    return (callingAppUid / UID_TRANSFORM_DIVISOR);
 }
 
 int8_t GetLocalAccountName(char** account, uint32_t userId)
