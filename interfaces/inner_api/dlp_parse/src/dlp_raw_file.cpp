@@ -828,7 +828,7 @@ int32_t DlpRawFile::DoWriteHeaderAndContactAccount(int32_t inPlainFileFd, uint64
             DLP_LOG_ERROR(LABEL, "write dlp contact data failed, %{public}s", strerror(errno));
             return DLP_PARSE_ERROR_FILE_OPERATE_FAIL;
         }
-        if (write(dlpFd_, &areaCode, sizeof(int32_t)) != sizeof(int32_t)) {
+        if (write(dlpFd_, &areaCode_, sizeof(int32_t)) != sizeof(int32_t)) {
             DLP_LOG_ERROR(LABEL, "write dlp areaCode failed, %{public}s", strerror(errno));
             return DLP_PARSE_ERROR_FILE_OPERATE_FAIL;
         }
