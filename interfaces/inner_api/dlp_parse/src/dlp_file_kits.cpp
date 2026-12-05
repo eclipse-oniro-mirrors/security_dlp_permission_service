@@ -231,7 +231,7 @@ static std::string GetMimeTypeBySuffix(const std::string& suffix)
 static bool IsValidDlpHeader(const struct DlpHeader& head)
 {
     // 旧版本文件 contactAccount 后直接是密文；新版本在 contactAccount 后新增 4 字节 areaCode
-    uint64_t contactAccountEnd = static_cast<uint64_t>(head_.contactAccountOffset) + head.contactAccountSize;
+    uint64_t contactAccountEnd = static_cast<uint64_t>(head.contactAccountOffset) + head.contactAccountSize;
     bool validTxtOffset = head.txtOffset == contactAccountEnd ||
         head.txtOffset == contactAccountEnd + sizeof(int32_t);
     if (head.magic != DLP_FILE_MAGIC || head.certSize == 0 || head.certSize > DLP_MAX_CERT_SIZE ||
