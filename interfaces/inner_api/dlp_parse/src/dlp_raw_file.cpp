@@ -53,6 +53,7 @@ const int32_t COUNTDOWN_OPPOSITE = -62;
 const int32_t NICK_NAME_MASK_OPPOSITE = -102;
 const int32_t NICK_NAME_MASK_SIZE = 40;
 const int32_t ENTERPRISE_INFO_SIZE = 12;
+const int32_t AREA_CODE_SIZE = sizeof(int32_t);
 const int32_t EVENTID_MAX_SIZE = 20;
 } // namespace
 
@@ -137,7 +138,7 @@ int32_t DlpRawFile::SetContactAccount(const std::string& contactAccount)
     contactAccount_ = contactAccount;
     if (head_.certSize != 0) {
         head_.contactAccountSize = static_cast<uint32_t>(contactAccount.size());
-        head_.txtOffset = head_.contactAccountOffset + head_.contactAccountSize;
+        head_.txtOffset = head_.contactAccountOffset + head_.contactAccountSize + AREA_CODE_SIZE;
     }
     return DLP_OK;
 };
@@ -159,10 +160,13 @@ void DlpRawFile::SetOfflineAccess(bool flag, int32_t allowedOpenCount)
 
 bool DlpRawFile::IsValidDlpHeader(const struct DlpHeader& head) const
 {
+    // 旧版本文件 contactAccount 后直接是密文；新版本在 contactAccount 后新增 4 字节 areaCode
+    uint64_t contactAccountEnd = static_cast<uint64_t>(head_.contactAccountOffset) + head.contactAccountSize;
+    bool validTxtOffset = head.txtOffset == contactAccountEnd || head.txtOffset == contactAccountEnd + AREA_CODE_SIZE;
     if (head.magic != DLP_FILE_MAGIC || head.certSize == 0 || head.certSize > MAX_CERT_SIZE ||
         head.contactAccountSize == 0 || head.contactAccountSize > DLP_MAX_CERT_SIZE ||
         head.contactAccountOffset != sizeof(struct DlpHeader) + FILE_HEAD ||
-        head.txtOffset != head.contactAccountOffset + head.contactAccountSize ||
+        !validTxtOffset ||
         head.txtSize > DLP_MAX_CONTENT_SIZE || head.hmacOffset != head.txtOffset + head.txtSize ||
         head.hmacSize != HMAC_SIZE * BYTE_TO_HEX_OPER_LENGTH || head.offlineCertSize > MAX_CERT_SIZE ||
         !(head.certOffset == head.txtOffset || head.certOffset == head.hmacOffset + head.hmacSize)) {
@@ -547,6 +551,16 @@ int32_t DlpRawFile::ReadContactAccountAndOfflineCert()
         contactAccount_ = std::string(tmpBuf, tmpBuf + head_.contactAccountSize);
         delete[] tmpBuf;
     }
+    // 新版本文件在 contactAccount 后紧跟 4 字节 areaCode，旧版本无此字段，保持默认中国区。
+    if (head_.txtOffset == static_cast<uint64_t>(head_.contactAccountOffset) +
+        head_.contactAccountSize + AREA_CODE_SIZE) {
+            int32_t areaCode = AREA_CODE_SIZE;
+            if (read(dlpFd_, &areaCode, sizeof(int32_t)) != sizeof(int32_t)) {
+                DLP_LOG_ERROR(LABEL, "can not read dlp areaCode, %{public}s", strerror(errno));
+                return DLP_PARSE_ERROR_FILE_FORMAT_ERROR;
+            }
+            areaCode_ = areaCode;
+        }
     if (head_.offlineCertSize != 0 && head_.offlineCertSize == head_.certSize) {
         LSEEK_AND_CHECK(dlpFd_, head_.offlineCertOffset, SEEK_SET, DLP_PARSE_ERROR_FILE_FORMAT_ERROR, LABEL);
         uint8_t *tmpBuf = new (std::nothrow)uint8_t[head_.offlineCertSize];
@@ -815,6 +829,10 @@ int32_t DlpRawFile::DoWriteHeaderAndContactAccount(int32_t inPlainFileFd, uint64
             DLP_LOG_ERROR(LABEL, "write dlp contact data failed, %{public}s", strerror(errno));
             return DLP_PARSE_ERROR_FILE_OPERATE_FAIL;
         }
+    }
+    if (write(dlpFd_, &areaCode, sizeof(int32_t)) != sizeof(int32_t)) {
+        DLP_LOG_ERROR(LABEL, "can not write dlp areaCode, %{public}s", strerror(errno));
+        return DLP_PARSE_ERROR_FILE_FORMAT_ERROR;
     }
     DLP_LOG_DEBUG(LABEL, "begin DoHmacAndCrypty");
     return DoHmacAndCrypty(inPlainFileFd, fileLen);
