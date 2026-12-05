@@ -550,7 +550,6 @@ int32_t DlpRawFile::ReadContactAccountAndOfflineCert()
         }
         contactAccount_ = std::string(tmpBuf, tmpBuf + head_.contactAccountSize);
         delete[] tmpBuf;
-        // 新版本文件在 contactAccount 后紧跟 4 字节 areaCode，旧版本文件无此字段，保持默认中国区。
         if (head_.txtOffset == static_cast<uint64_t>(head_.contactAccountOffset) +
             head_.contactAccountSize + AREA_CODE_SIZE) {
             int32_t areaCode = AREA_CODE_CHINA;
@@ -830,8 +829,8 @@ int32_t DlpRawFile::DoWriteHeaderAndContactAccount(int32_t inPlainFileFd, uint64
             return DLP_PARSE_ERROR_FILE_OPERATE_FAIL;
         }
         if (write(dlpFd_, &areaCode, sizeof(int32_t)) != sizeof(int32_t)) {
-            DLP_LOG_ERROR(LABEL, "can not write dlp areaCode, %{public}s", strerror(errno));
-            return DLP_PARSE_ERROR_FILE_FORMAT_ERROR;
+            DLP_LOG_ERROR(LABEL, "write dlp areaCode failed, %{public}s", strerror(errno));
+            return DLP_PARSE_ERROR_FILE_OPERATE_FAIL;
         }
     }
     DLP_LOG_DEBUG(LABEL, "begin DoHmacAndCrypty");
