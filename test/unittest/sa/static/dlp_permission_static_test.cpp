@@ -58,8 +58,6 @@ static constexpr char PID_OF_ACCESS_TOKEN_SERVICE[] = "pidof " AC_TKN_SVC;
 uint64_t g_selfTokenId = 0;
 std::shared_ptr<DlpPermissionService> dlpPermissionService_ = nullptr;
 
-// 模拟 AMS 侧回调：继承回调桩基类并覆写 OnAuthResult，记录 SA 回调的次数与入参。
-// 进程内对象，不经过 IPC，因此无需 AMS 侧实现即可验证 SA 的判定与回调派发。
 class MockSandboxAuthCallback : public IRemoteStub<IDlpSandboxAuthCallback> {
 public:
     void OnAuthResult(int32_t requestId, SandBoxExternalAuthorType authType, int32_t resultCode) override
@@ -637,7 +635,7 @@ HWTEST_F(DlpPermissionStaticTest, CheckWithInstallDlpSandboxAtomic002, TestSize.
 
 /**
  * @tc.name: JudgeSandboxExternalAuth001
- * @tc.desc: 沙箱态且沙箱数据存在、bundle 命中 SANDBOX_WHITELIST 时判定 ALLOW。
+ * @tc.desc: Judge ALLOW when in sandbox, sandbox data exists, and bundle hits SANDBOX_WHITELIST.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -651,7 +649,7 @@ HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth001, TestSize.Level1)
 
 /**
  * @tc.name: JudgeSandboxExternalAuth002
- * @tc.desc: 沙箱态且沙箱数据存在、访问权限非只读时判定 ALLOW。
+ * @tc.desc: Judge ALLOW when in sandbox, sandbox data exists, and access is not read-only.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -665,7 +663,7 @@ HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth002, TestSize.Level1)
 
 /**
  * @tc.name: JudgeSandboxExternalAuth003
- * @tc.desc: 沙箱态只读场景下 want.action 命中 ALLOW_ACTION 时判定 ALLOW。
+ * @tc.desc: Judge ALLOW when in sandbox and read-only, with want.action hitting ALLOW_ACTION.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -680,7 +678,7 @@ HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth003, TestSize.Level1)
 
 /**
  * @tc.name: JudgeSandboxExternalAuth004
- * @tc.desc: 沙箱态只读且未命中 allow-list 时判定 DENY。
+ * @tc.desc: Judge DENY when in sandbox and read-only, with no allow-list hit.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -695,7 +693,7 @@ HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth004, TestSize.Level1)
 
 /**
  * @tc.name: CheckSandboxAuthParam001
- * @tc.desc: sandboxUid < 0 时参数校验返回 VALUE_INVALID（native 测试 token 已通过权限门禁）。
+ * @tc.desc: Param check returns VALUE_INVALID when sandboxUid < 0 (native test token passes permission gate).
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -709,7 +707,7 @@ HWTEST_F(DlpPermissionStaticTest, CheckSandboxAuthParam001, TestSize.Level1)
 
 /**
  * @tc.name: CheckSandboxAuthParam002
- * @tc.desc: bundleName 长度超过 MAX_BUNDLENAME_SIZE 时参数校验返回 VALUE_INVALID。
+ * @tc.desc: Param check returns VALUE_INVALID when bundleName exceeds MAX_BUNDLENAME_SIZE.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -723,7 +721,7 @@ HWTEST_F(DlpPermissionStaticTest, CheckSandboxAuthParam002, TestSize.Level1)
 
 /**
  * @tc.name: CheckSandboxAuthParam003
- * @tc.desc: 调用方非 SA 且无 ACCESS_DLP_FILE 权限时参数校验返回 PARCEL_OPERATE_FAIL。
+ * @tc.desc: Param check returns PARCEL_OPERATE_FAIL when caller is not SA and lacks ACCESS_DLP_FILE.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -740,7 +738,7 @@ HWTEST_F(DlpPermissionStaticTest, CheckSandboxAuthParam003, TestSize.Level1)
 
 /**
  * @tc.name: JudgeSandboxExternalAuth005
- * @tc.desc: 非沙箱调用方（isSandbox=false）直接判定 ALLOW。
+ * @tc.desc: Judge ALLOW directly when caller is not in sandbox (isSandbox=false).
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -754,7 +752,7 @@ HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth005, TestSize.Level1)
 
 /**
  * @tc.name: JudgeSandboxExternalAuth006
- * @tc.desc: 沙箱态但沙箱数据不存在且未命中 allow-list 时判定 DENY。
+ * @tc.desc: Judge DENY when in sandbox but sandbox data missing and no allow-list hit.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -769,7 +767,7 @@ HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth006, TestSize.Level1)
 
 /**
  * @tc.name: CheckSandboxAuthParam004
- * @tc.desc: 合法参数（sandboxUid>=0、bundleName 未超长）时参数校验返回 DLP_OK。
+ * @tc.desc: Param check returns DLP_OK for valid params (sandboxUid>=0, bundleName not too long).
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -783,7 +781,7 @@ HWTEST_F(DlpPermissionStaticTest, CheckSandboxAuthParam004, TestSize.Level1)
 
 /**
  * @tc.name: CheckSandboxAuthParam005
- * @tc.desc: bundleName 长度等于 MAX_BUNDLENAME_SIZE 边界值时参数校验返回 DLP_OK。
+ * @tc.desc: Param check returns DLP_OK when bundleName length equals MAX_BUNDLENAME_SIZE boundary.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -797,7 +795,7 @@ HWTEST_F(DlpPermissionStaticTest, CheckSandboxAuthParam005, TestSize.Level1)
 
 /**
  * @tc.name: GetSandboxExternalAuthorizationAsync001
- * @tc.desc: observer 为空时回调一次 DENY + VALUE_INVALID，并返回 DLP_OK 防止客户端二次回调。
+ * @tc.desc: Callback once with DENY + VALUE_INVALID when observer is null, return DLP_OK to avoid double callback.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -818,7 +816,7 @@ HWTEST_F(DlpPermissionStaticTest, GetSandboxExternalAuthorizationAsync001, TestS
 
 /**
  * @tc.name: GetSandboxExternalAuthorizationAsync002
- * @tc.desc: callback 为空时直接返回 DLP_OK，不触发回调且不崩溃。
+ * @tc.desc: Return DLP_OK without callback when callback is null, no crash.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -832,7 +830,7 @@ HWTEST_F(DlpPermissionStaticTest, GetSandboxExternalAuthorizationAsync002, TestS
 
 /**
  * @tc.name: GetSandboxExternalAuthorizationAsync003
- * @tc.desc: sandboxUid 非法时回调一次 DENY + VALUE_INVALID，并返回 DLP_OK。
+ * @tc.desc: Callback once with DENY + VALUE_INVALID and return DLP_OK when sandboxUid is invalid.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -852,7 +850,7 @@ HWTEST_F(DlpPermissionStaticTest, GetSandboxExternalAuthorizationAsync003, TestS
 
 /**
  * @tc.name: GetSandboxExternalAuthorizationAsync004
- * @tc.desc: 非沙箱调用方走正常路径，回调一次 ALLOW + DLP_OK，requestId 原样回传。
+ * @tc.desc: Non-sandbox caller takes normal path, callback once with ALLOW + DLP_OK and requestId echoed.
  * @tc.type: FUNC
  * @tc.require:
  */
@@ -872,7 +870,7 @@ HWTEST_F(DlpPermissionStaticTest, GetSandboxExternalAuthorizationAsync004, TestS
 
 /**
  * @tc.name: GetSandboxExternalAuthorizationAsync005
- * @tc.desc: 沙箱态、只读且未命中 allow-list 时回调一次 DENY + DLP_OK。
+ * @tc.desc: Callback once with DENY + DLP_OK when in sandbox, read-only and no allow-list hit.
  * @tc.type: FUNC
  * @tc.require:
  */
