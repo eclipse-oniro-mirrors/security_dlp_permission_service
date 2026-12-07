@@ -71,6 +71,8 @@ public:
     int32_t UninstallDlpSandbox(const std::string& bundleName, int32_t appIndex, int32_t userId) override;
     int32_t GetSandboxExternalAuthorization(
         int sandboxUid, const AAFwk::Want& want, SandBoxExternalAuthorType& authType) override;
+    int32_t GetSandboxExternalAuthorizationAsync(int32_t sandboxUid, const AAFwk::Want& want,
+        int32_t requestId, const sptr<IDlpSandboxAuthCallback>& callback) override;
 
     int32_t QueryDlpFileCopyableByTokenId(bool& copyable, uint32_t tokenId) override;
     int32_t QueryDlpFileAccess(DLPPermissionInfoParcel& permInfoParcel) override;
@@ -133,6 +135,9 @@ private:
     void DelSandboxInfoByAccount(bool isRegister);
     void DelWaterMarkInfo();
     sptr<AppStateObserver> GetAppStateObserver(CurrentTaskState taskState);
+    void SendAuthResult(const sptr<IDlpSandboxAuthCallback>& callback, int32_t requestId,
+        SandBoxExternalAuthorType authType, int32_t resultCode);
+    bool GetSandboxDataSnapshot(int32_t sandboxUid, DLPFileAccess& access);
 
     std::atomic<int32_t> repeatTime_;
     std::shared_ptr<std::thread> thread_ = nullptr;

@@ -22,6 +22,7 @@
 #include <vector>
 #include "cert_parcel.h"
 #include "dlp_permission_callback.h"
+#include "idlp_sandbox_auth_callback.h"
 #include "dlp_sandbox_change_callback_customize.h"
 #include "open_dlp_file_callback_customize.h"
 #include "parcel.h"
@@ -88,6 +89,8 @@ public:
     static int32_t UninstallDlpSandbox(const std::string& bundleName, int32_t appIndex, int32_t userId);
     static int32_t GetSandboxExternalAuthorization(int sandboxUid, const AAFwk::Want& want,
         SandBoxExternalAuthorType& authType);
+    static int32_t GetSandboxExternalAuthorizationAsync(int32_t sandboxUid, const AAFwk::Want& want,
+        int32_t requestId, const sptr<IDlpSandboxAuthCallback>& callback);
     static int32_t QueryDlpFileCopyableByTokenId(bool& copyable, uint32_t tokenId);
     static int32_t QueryDlpFileAccess(DLPPermissionInfo& permInfo);
     static int32_t IsInDlpSandbox(bool& inSandbox);

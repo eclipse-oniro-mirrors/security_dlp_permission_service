@@ -173,6 +173,13 @@ int32_t DlpPermissionKit::GetSandboxExternalAuthorization(int sandboxUid,
     return DlpPermissionClient::GetInstance().GetSandboxExternalAuthorization(sandboxUid, want, authType);
 }
 
+int32_t DlpPermissionKit::GetSandboxExternalAuthorizationAsync(int32_t sandboxUid,
+    const AAFwk::Want& want, int32_t requestId, const sptr<IDlpSandboxAuthCallback>& callback)
+{
+    return DlpPermissionClient::GetInstance().GetSandboxExternalAuthorizationAsync(
+        sandboxUid, want, requestId, callback);
+}
+
 int32_t DlpPermissionKit::QueryDlpFileCopyableByTokenId(bool& copyable, uint32_t tokenId)
 {
     return DlpPermissionClient::GetInstance().QueryDlpFileCopyableByTokenId(copyable, tokenId);

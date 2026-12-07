@@ -270,6 +270,54 @@ int32_t DlpPermissionClient::GetSandboxExternalAuthorization(
     return proxy->GetSandboxExternalAuthorization(sandboxUid, want, auth);
 }
 
+int32_t DlpPermissionClient::GetSandboxExternalAuthorizationAsync(int32_t sandboxUid,
+    const AAFwk::Want& want, int32_t requestId, const sptr<IDlpSandboxAuthCallback>& callback)
+{
+    if (callback == nullptr) {
+        DLP_LOG_ERROR(LABEL, "callback is null, requestId=%{public}d", requestId);
+        return DLP_SERVICE_ERROR_PARCEL_OPERATE_FAIL;
+    }
+    bool sandboxFlag = false;
+    int32_t checkRet = CheckSandboxFlag(IPCSkeleton::GetCallingTokenID(), sandboxFlag);
+    if (checkRet != DLP_OK) {
+        DLP_LOG_ERROR(LABEL, "CheckSandboxFlag fail, requestId=%{public}d ret=%{public}d", requestId, checkRet);
+        callback->OnAuthResult(requestId, SandBoxExternalAuthorType::DENY_START_ABILITY,
+            DLP_SERVICE_ERROR_VALUE_INVALID);
+        return DLP_SERVICE_ERROR_VALUE_INVALID;
+    }
+    if (!sandboxFlag) {
+        DLP_LOG_ERROR(LABEL, "Forbid called by a non-sandbox app, requestId=%{public}d", requestId);
+        callback->OnAuthResult(requestId, SandBoxExternalAuthorType::DENY_START_ABILITY,
+            DLP_SERVICE_ERROR_API_ONLY_FOR_SANDBOX_ERROR);
+        return DLP_SERVICE_ERROR_API_ONLY_FOR_SANDBOX_ERROR;
+    }
+    if (CheckAllowAbilityList(want.GetBundle())) {
+        DLP_LOG_INFO(LABEL, "allow ability list matched, requestId=%{public}d", requestId);
+        callback->OnAuthResult(requestId, SandBoxExternalAuthorType::ALLOW_START_ABILITY, DLP_OK);
+        return DLP_OK;
+    }
+    auto proxy = GetProxy(true);
+    if (proxy == nullptr) {
+        DLP_LOG_ERROR(LABEL, "Proxy is null, dlpmanager service no start, requestId=%{public}d", requestId);
+        callback->OnAuthResult(requestId, SandBoxExternalAuthorType::DENY_START_ABILITY,
+            DLP_SERVICE_ERROR_SERVICE_NOT_EXIST);
+        return DLP_SERVICE_ERROR_SERVICE_NOT_EXIST;
+    }
+    if (sandboxUid < 0) {
+        DLP_LOG_ERROR(LABEL, "sandboxUid is invalid, requestId=%{public}d", requestId);
+        callback->OnAuthResult(requestId, SandBoxExternalAuthorType::DENY_START_ABILITY,
+            DLP_SERVICE_ERROR_VALUE_INVALID);
+        return DLP_SERVICE_ERROR_VALUE_INVALID;
+    }
+    int32_t ret = proxy->GetSandboxExternalAuthorizationAsync(sandboxUid, want, requestId, callback);
+    if (ret != DLP_OK) {
+        DLP_LOG_ERROR(LABEL, "async ipc fail, requestId=%{public}d ret=%{public}d", requestId, ret);
+        callback->OnAuthResult(requestId, SandBoxExternalAuthorType::DENY_START_ABILITY, ret);
+        return ret;
+    }
+    return ret;
+}
+
 int32_t DlpPermissionClient::QueryDlpFileCopyableByTokenId(bool& copyable, uint32_t tokenId)
 {
     bool sandboxFlag;
