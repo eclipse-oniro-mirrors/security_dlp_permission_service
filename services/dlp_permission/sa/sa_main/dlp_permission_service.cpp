@@ -32,6 +32,7 @@
 #include "dlp_permission_serializer.h"
 #include "dlp_policy_mgr_client.h"
 #include "dlp_sandbox_change_callback_manager.h"
+#include "idlp_sandbox_auth_callback.h"
 #include "dlp_sandbox_info.h"
 #include "dlp_dfx_define.h"
 #include "dlp_permission_service_common.h"
@@ -395,8 +396,7 @@ int32_t DlpPermissionService::GenerateDlpCertificate(
     }
     policyParcel->policyParams_.SetDebug(OHOS::system::GetBoolParameter(DEVELOPER_MODE, false));
     unordered_json jsonObj;
-    int32_t res = DlpPermissionSerializer::GetInstance().SerializeDlpPermission(
-        policyParcel->policyParams_, jsonObj);
+    int32_t res = DlpPermissionSerializer::GetInstance().SerializeDlpPermission(policyParcel->policyParams_, jsonObj);
     if (res != DLP_OK) {
         return res;
     }
@@ -529,7 +529,6 @@ int32_t DlpPermissionService::CheckWaterMarkInfo()
 
 static int32_t ReceiveCallback(int32_t errCode, uint64_t reqId, uint8_t *outData, uint32_t outDataLen)
 {
-    (void)errCode;
     DLP_LOG_INFO(LABEL, "Enter receive data callback.");
     return DLP_OK;
 }
@@ -1200,14 +1199,8 @@ static bool CheckAllowAbilityList(const AAFwk::Want& want)
     return actionCheck || bundleCheck;
 }
 
-int32_t DlpPermissionService::GetSandboxExternalAuthorization(
-    int sandboxUid, const AAFwk::Want& want, SandBoxExternalAuthorType& authType)
+static int32_t CheckSandboxAuthParam(int32_t sandboxUid, const AAFwk::Want& want)
 {
-    CriticalHelper criticalHelper("GetSandboxExternalAuthorization");
-    auto observer = GetAppStateObserver(CurrentTaskState::SHORT_TASK);
-    if (observer == nullptr) {
-        return DLP_SERVICE_ERROR_VALUE_INVALID;
-    }
     if (!IsSaCall() && !PermissionManagerAdapter::CheckPermission(PERMISSION_ACCESS_DLP_FILE)) {
         DLP_LOG_ERROR(LABEL, "Caller is not SA or has no ACCESS_DLP_FILE permission");
         return DLP_SERVICE_ERROR_PARCEL_OPERATE_FAIL;
@@ -1217,30 +1210,100 @@ int32_t DlpPermissionService::GetSandboxExternalAuthorization(
         DLP_LOG_ERROR(LABEL, "param is invalid");
         return DLP_SERVICE_ERROR_VALUE_INVALID;
     }
-    bool isSandbox = false;
+    return DLP_OK;
+}
 
-    observer->IsInDlpSandbox(isSandbox, sandboxUid);
+static SandBoxExternalAuthorType JudgeSandboxExternalAuth(bool isSandbox, bool sandboxDataExists,
+    DLPFileAccess access, const AAFwk::Want& want)
+{
+    const std::string& bundleName = want.GetBundle();
+    if (isSandbox && sandboxDataExists &&
+        std::find(SANDBOX_WHITELIST.begin(), SANDBOX_WHITELIST.end(), bundleName) != SANDBOX_WHITELIST.end()) {
+        return SandBoxExternalAuthorType::ALLOW_START_ABILITY;
+    }
+    if (isSandbox && sandboxDataExists && access != DLPFileAccess::READ_ONLY) {
+        return SandBoxExternalAuthorType::ALLOW_START_ABILITY;
+    }
+    if (isSandbox && !CheckAllowAbilityList(want)) {
+        return SandBoxExternalAuthorType::DENY_START_ABILITY;
+    }
+    return SandBoxExternalAuthorType::ALLOW_START_ABILITY;
+}
 
+bool DlpPermissionService::GetSandboxDataSnapshot(int32_t sandboxUid, DLPFileAccess& access)
+{
     std::unique_lock<std::shared_mutex> lock(dlpSandboxDataMutex_);
     auto it = dlpSandboxData_.find(sandboxUid);
-    DLP_LOG_INFO(LABEL, "GetSandboxExternalAuthorization bundleName=%s", bundleName.c_str());
-    if (isSandbox && it != dlpSandboxData_.end() &&
-        std::find(SANDBOX_WHITELIST.begin(), SANDBOX_WHITELIST.end(), bundleName) != SANDBOX_WHITELIST.end()) {
-        authType = SandBoxExternalAuthorType::ALLOW_START_ABILITY;
-        return DLP_OK;
+    if (it == dlpSandboxData_.end()) {
+        return false;
     }
+    access = it->second;
+    return true;
+}
 
-    if (isSandbox && it != dlpSandboxData_.end() && dlpSandboxData_[sandboxUid] != DLPFileAccess::READ_ONLY) {
-        authType = SandBoxExternalAuthorType::ALLOW_START_ABILITY;
-        return DLP_OK;
+int32_t DlpPermissionService::GetSandboxExternalAuthorization(
+    int sandboxUid, const AAFwk::Want& want, SandBoxExternalAuthorType& authType)
+{
+    CriticalHelper criticalHelper("GetSandboxExternalAuthorization");
+    auto observer = GetAppStateObserver(CurrentTaskState::SHORT_TASK);
+    if (observer == nullptr) {
+        return DLP_SERVICE_ERROR_VALUE_INVALID;
     }
-
-    if (isSandbox && !CheckAllowAbilityList(want)) {
-        authType = SandBoxExternalAuthorType::DENY_START_ABILITY;
-    } else {
-        authType = SandBoxExternalAuthorType::ALLOW_START_ABILITY;
+    int32_t checkRet = CheckSandboxAuthParam(sandboxUid, want);
+    if (checkRet != DLP_OK) {
+        return checkRet;
     }
+    bool isSandbox = false;
+    observer->IsInDlpSandbox(isSandbox, sandboxUid);
+    DLPFileAccess access = DLPFileAccess::NO_PERMISSION;
+    bool sandboxDataExists = GetSandboxDataSnapshot(sandboxUid, access);
+    authType = JudgeSandboxExternalAuth(isSandbox, sandboxDataExists, access, want);
+    DLP_LOG_INFO(LABEL, "GetSandboxExternalAuthorization bundleName=%s authType=%d",
+        want.GetBundle().c_str(), static_cast<int32_t>(authType));
     return DLP_OK;
+}
+
+int32_t DlpPermissionService::GetSandboxExternalAuthorizationAsync(int32_t sandboxUid,
+    const AAFwk::Want& want, int32_t requestId, const sptr<IDlpSandboxAuthCallback>& callback)
+{
+    CriticalHelper criticalHelper("GetSandboxExternalAuthorizationAsync");
+    SandBoxExternalAuthorType authType = SandBoxExternalAuthorType::DENY_START_ABILITY;
+    int32_t resultCode = DLP_OK;
+    auto observer = GetAppStateObserver(CurrentTaskState::SHORT_TASK);
+    if (observer == nullptr || callback == nullptr) {
+        DLP_LOG_ERROR(LABEL, "observer or callback is null, requestId=%{public}d", requestId);
+        resultCode = DLP_SERVICE_ERROR_VALUE_INVALID;
+        SendAuthResult(callback, requestId, authType, resultCode);
+        // Result already delivered via callback; return DLP_OK so the client does not callback again.
+        return DLP_OK;
+    }
+    int32_t checkRet = CheckSandboxAuthParam(sandboxUid, want);
+    if (checkRet != DLP_OK) {
+        DLP_LOG_ERROR(LABEL, "check param fail, requestId=%{public}d ret=%{public}d", requestId, checkRet);
+        resultCode = checkRet;
+        SendAuthResult(callback, requestId, authType, resultCode);
+        // Result already delivered via callback; return DLP_OK so the client does not callback again.
+        return DLP_OK;
+    }
+    bool isSandbox = false;
+    observer->IsInDlpSandbox(isSandbox, sandboxUid);
+    DLPFileAccess access = DLPFileAccess::NO_PERMISSION;
+    bool sandboxDataExists = GetSandboxDataSnapshot(sandboxUid, access);
+    authType = JudgeSandboxExternalAuth(isSandbox, sandboxDataExists, access, want);
+    DLP_LOG_INFO(LABEL, "GetSandboxExternalAuthorizationAsync bundleName=%{public}s requestId=%{public}d "
+        "authType=%{public}d", want.GetBundle().c_str(), requestId, static_cast<int32_t>(authType));
+    SendAuthResult(callback, requestId, authType, resultCode);
+    return DLP_OK;
+}
+
+void DlpPermissionService::SendAuthResult(const sptr<IDlpSandboxAuthCallback>& callback,
+    int32_t requestId, SandBoxExternalAuthorType authType, int32_t resultCode)
+{
+    if (callback == nullptr) {
+        DLP_LOG_ERROR(LABEL, "SendAuthResult callback is null, requestId=%{public}d", requestId);
+        return;
+    }
+    callback->OnAuthResult(requestId, authType, resultCode);
 }
 
 static int32_t ProcessCopyReport(const std::string& fileId, int32_t ret)

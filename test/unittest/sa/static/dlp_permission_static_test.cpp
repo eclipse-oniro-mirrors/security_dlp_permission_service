@@ -31,6 +31,7 @@
 #include "dlp_credential.h"
 #include "ipc_skeleton.h"
 #include "iremote_broker.h"
+#include "idlp_sandbox_auth_callback.h"
 #include "iremote_stub.h"
 #include "nlohmann/json.hpp"
 #include "permission_policy.h"
@@ -56,6 +57,22 @@ static constexpr uint32_t WAIT_FOR_ACCESS_TOKEN_START = 500;
 static constexpr char PID_OF_ACCESS_TOKEN_SERVICE[] = "pidof " AC_TKN_SVC;
 uint64_t g_selfTokenId = 0;
 std::shared_ptr<DlpPermissionService> dlpPermissionService_ = nullptr;
+
+class MockSandboxAuthCallback : public IRemoteStub<IDlpSandboxAuthCallback> {
+public:
+    void OnAuthResult(int32_t requestId, SandBoxExternalAuthorType authType, int32_t resultCode) override
+    {
+        callCount_++;
+        lastRequestId_ = requestId;
+        lastAuthType_ = authType;
+        lastResultCode_ = resultCode;
+    }
+
+    int32_t callCount_ = 0;
+    int32_t lastRequestId_ = -1;
+    SandBoxExternalAuthorType lastAuthType_ = SandBoxExternalAuthorType::ALLOW_START_ABILITY;
+    int32_t lastResultCode_ = DLP_OK;
+};
 }
 static void RestartAccessTokenService()
 {
@@ -614,6 +631,283 @@ HWTEST_F(DlpPermissionStaticTest, CheckWithInstallDlpSandboxAtomic002, TestSize.
 {
     int32_t ret = CheckWithInstallDlpSandbox("bundle", "uri", static_cast<DLPFileAccess>(5));
     EXPECT_EQ(ret, DLP_SERVICE_ERROR_VALUE_INVALID);
+}
+
+/**
+ * @tc.name: JudgeSandboxExternalAuth001
+ * @tc.desc: Judge ALLOW when in sandbox, sandbox data exists, and bundle hits SANDBOX_WHITELIST.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth001, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle(HIPREVIEW_LOW);
+    SandBoxExternalAuthorType authType = JudgeSandboxExternalAuth(true, true, DLPFileAccess::READ_ONLY, want);
+    EXPECT_EQ(SandBoxExternalAuthorType::ALLOW_START_ABILITY, authType);
+}
+
+/**
+ * @tc.name: JudgeSandboxExternalAuth002
+ * @tc.desc: Judge ALLOW when in sandbox, sandbox data exists, and access is not read-only.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth002, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    SandBoxExternalAuthorType authType = JudgeSandboxExternalAuth(true, true, DLPFileAccess::FULL_CONTROL, want);
+    EXPECT_EQ(SandBoxExternalAuthorType::ALLOW_START_ABILITY, authType);
+}
+
+/**
+ * @tc.name: JudgeSandboxExternalAuth003
+ * @tc.desc: Judge ALLOW when in sandbox and read-only, with want.action hitting ALLOW_ACTION.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth003, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    want.SetAction("ohos.want.action.CREATE_FILE");
+    SandBoxExternalAuthorType authType = JudgeSandboxExternalAuth(true, true, DLPFileAccess::READ_ONLY, want);
+    EXPECT_EQ(SandBoxExternalAuthorType::ALLOW_START_ABILITY, authType);
+}
+
+/**
+ * @tc.name: JudgeSandboxExternalAuth004
+ * @tc.desc: Judge DENY when in sandbox and read-only, with no allow-list hit.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth004, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    want.SetAction("ohos.want.action.VIEW");
+    SandBoxExternalAuthorType authType = JudgeSandboxExternalAuth(true, true, DLPFileAccess::READ_ONLY, want);
+    EXPECT_EQ(SandBoxExternalAuthorType::DENY_START_ABILITY, authType);
+}
+
+/**
+ * @tc.name: CheckSandboxAuthParam001
+ * @tc.desc: Param check returns VALUE_INVALID when sandboxUid < 0 (native test token passes permission gate).
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, CheckSandboxAuthParam001, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    int32_t ret = CheckSandboxAuthParam(-1, want);
+    EXPECT_EQ(DLP_SERVICE_ERROR_VALUE_INVALID, ret);
+}
+
+/**
+ * @tc.name: CheckSandboxAuthParam002
+ * @tc.desc: Param check returns VALUE_INVALID when bundleName exceeds MAX_BUNDLENAME_SIZE.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, CheckSandboxAuthParam002, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle(std::string(MAX_BUNDLENAME_SIZE + 1, 'a'));
+    int32_t ret = CheckSandboxAuthParam(0, want);
+    EXPECT_EQ(DLP_SERVICE_ERROR_VALUE_INVALID, ret);
+}
+
+/**
+ * @tc.name: CheckSandboxAuthParam003
+ * @tc.desc: Param check returns PARCEL_OPERATE_FAIL when caller is not SA and lacks ACCESS_DLP_FILE.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, CheckSandboxAuthParam003, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    uint64_t savedToken = GetSelfTokenID();
+    ASSERT_EQ(0, SetSelfTokenID(0));
+    int32_t ret = CheckSandboxAuthParam(0, want);
+    EXPECT_EQ(DLP_SERVICE_ERROR_PARCEL_OPERATE_FAIL, ret);
+    ASSERT_EQ(0, SetSelfTokenID(savedToken));
+}
+
+/**
+ * @tc.name: JudgeSandboxExternalAuth005
+ * @tc.desc: Judge ALLOW directly when caller is not in sandbox (isSandbox=false).
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth005, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    SandBoxExternalAuthorType authType = JudgeSandboxExternalAuth(false, false, DLPFileAccess::READ_ONLY, want);
+    EXPECT_EQ(SandBoxExternalAuthorType::ALLOW_START_ABILITY, authType);
+}
+
+/**
+ * @tc.name: JudgeSandboxExternalAuth006
+ * @tc.desc: Judge DENY when in sandbox but sandbox data missing and no allow-list hit.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, JudgeSandboxExternalAuth006, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    want.SetAction("ohos.want.action.VIEW");
+    SandBoxExternalAuthorType authType = JudgeSandboxExternalAuth(true, false, DLPFileAccess::READ_ONLY, want);
+    EXPECT_EQ(SandBoxExternalAuthorType::DENY_START_ABILITY, authType);
+}
+
+/**
+ * @tc.name: CheckSandboxAuthParam004
+ * @tc.desc: Param check returns DLP_OK for valid params (sandboxUid>=0, bundleName not too long).
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, CheckSandboxAuthParam004, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    int32_t ret = CheckSandboxAuthParam(0, want);
+    EXPECT_EQ(DLP_OK, ret);
+}
+
+/**
+ * @tc.name: CheckSandboxAuthParam005
+ * @tc.desc: Param check returns DLP_OK when bundleName length equals MAX_BUNDLENAME_SIZE boundary.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, CheckSandboxAuthParam005, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle(std::string(MAX_BUNDLENAME_SIZE, 'a'));
+    int32_t ret = CheckSandboxAuthParam(0, want);
+    EXPECT_EQ(DLP_OK, ret);
+}
+
+/**
+ * @tc.name: GetSandboxExternalAuthorizationAsync001
+ * @tc.desc: Callback once with DENY + VALUE_INVALID when observer is null, return DLP_OK to avoid double callback.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, GetSandboxExternalAuthorizationAsync001, TestSize.Level1)
+{
+    dlpPermissionService_->appStateObserver_ = nullptr;
+    sptr<MockSandboxAuthCallback> callback = new (std::nothrow) MockSandboxAuthCallback();
+    ASSERT_NE(nullptr, callback);
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    int32_t ret = dlpPermissionService_->GetSandboxExternalAuthorizationAsync(0, want, 100, callback);
+    EXPECT_EQ(DLP_OK, ret);
+    EXPECT_EQ(1, callback->callCount_);
+    EXPECT_EQ(100, callback->lastRequestId_);
+    EXPECT_EQ(SandBoxExternalAuthorType::DENY_START_ABILITY, callback->lastAuthType_);
+    EXPECT_EQ(DLP_SERVICE_ERROR_VALUE_INVALID, callback->lastResultCode_);
+}
+
+/**
+ * @tc.name: GetSandboxExternalAuthorizationAsync002
+ * @tc.desc: Return DLP_OK without callback when callback is null, no crash.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, GetSandboxExternalAuthorizationAsync002, TestSize.Level1)
+{
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    int32_t ret = dlpPermissionService_->GetSandboxExternalAuthorizationAsync(0, want, 101, nullptr);
+    EXPECT_EQ(DLP_OK, ret);
+}
+
+/**
+ * @tc.name: GetSandboxExternalAuthorizationAsync003
+ * @tc.desc: Callback once with DENY + VALUE_INVALID and return DLP_OK when sandboxUid is invalid.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, GetSandboxExternalAuthorizationAsync003, TestSize.Level1)
+{
+    sptr<MockSandboxAuthCallback> callback = new (std::nothrow) MockSandboxAuthCallback();
+    ASSERT_NE(nullptr, callback);
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    int32_t ret = dlpPermissionService_->GetSandboxExternalAuthorizationAsync(-1, want, 102, callback);
+    EXPECT_EQ(DLP_OK, ret);
+    EXPECT_EQ(1, callback->callCount_);
+    EXPECT_EQ(102, callback->lastRequestId_);
+    EXPECT_EQ(SandBoxExternalAuthorType::DENY_START_ABILITY, callback->lastAuthType_);
+    EXPECT_EQ(DLP_SERVICE_ERROR_VALUE_INVALID, callback->lastResultCode_);
+}
+
+/**
+ * @tc.name: GetSandboxExternalAuthorizationAsync004
+ * @tc.desc: Non-sandbox caller takes normal path, callback once with ALLOW + DLP_OK and requestId echoed.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, GetSandboxExternalAuthorizationAsync004, TestSize.Level1)
+{
+    sptr<MockSandboxAuthCallback> callback = new (std::nothrow) MockSandboxAuthCallback();
+    ASSERT_NE(nullptr, callback);
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    int32_t ret = dlpPermissionService_->GetSandboxExternalAuthorizationAsync(0, want, 103, callback);
+    EXPECT_EQ(DLP_OK, ret);
+    EXPECT_EQ(1, callback->callCount_);
+    EXPECT_EQ(103, callback->lastRequestId_);
+    EXPECT_EQ(SandBoxExternalAuthorType::ALLOW_START_ABILITY, callback->lastAuthType_);
+    EXPECT_EQ(DLP_OK, callback->lastResultCode_);
+}
+
+/**
+ * @tc.name: GetSandboxExternalAuthorizationAsync005
+ * @tc.desc: Callback once with DENY + DLP_OK when in sandbox, read-only and no allow-list hit.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionStaticTest, GetSandboxExternalAuthorizationAsync005, TestSize.Level1)
+{
+    const int32_t sandboxUid = 1001;
+    DlpSandboxInfo appInfo;
+    appInfo.uid = sandboxUid;
+    appInfo.appIndex = 1;
+    appInfo.bundleName = "com.test.nonwhitelist";
+    {
+        std::lock_guard<std::mutex> lock(dlpPermissionService_->appStateObserver_->sandboxInfoLock_);
+        dlpPermissionService_->appStateObserver_->sandboxInfo_[sandboxUid] = appInfo;
+    }
+    {
+        std::unique_lock<std::shared_mutex> lock(dlpPermissionService_->dlpSandboxDataMutex_);
+        dlpPermissionService_->dlpSandboxData_[sandboxUid] = DLPFileAccess::READ_ONLY;
+    }
+    sptr<MockSandboxAuthCallback> callback = new (std::nothrow) MockSandboxAuthCallback();
+    ASSERT_NE(nullptr, callback);
+    AAFwk::Want want;
+    want.SetBundle("com.test.nonwhitelist");
+    want.SetAction("ohos.want.action.VIEW");
+    int32_t ret = dlpPermissionService_->GetSandboxExternalAuthorizationAsync(sandboxUid, want, 104, callback);
+    {
+        std::lock_guard<std::mutex> lock(dlpPermissionService_->appStateObserver_->sandboxInfoLock_);
+        dlpPermissionService_->appStateObserver_->sandboxInfo_.erase(sandboxUid);
+    }
+    {
+        std::unique_lock<std::shared_mutex> lock(dlpPermissionService_->dlpSandboxDataMutex_);
+        dlpPermissionService_->dlpSandboxData_.erase(sandboxUid);
+    }
+    EXPECT_EQ(DLP_OK, ret);
+    EXPECT_EQ(1, callback->callCount_);
+    EXPECT_EQ(104, callback->lastRequestId_);
+    EXPECT_EQ(SandBoxExternalAuthorType::DENY_START_ABILITY, callback->lastAuthType_);
+    EXPECT_EQ(DLP_OK, callback->lastResultCode_);
 }
 }  // namespace DlpPermission
 }  // namespace Security

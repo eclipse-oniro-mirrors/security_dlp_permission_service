@@ -26,6 +26,7 @@
 #include "dlp_permission_kit.h"
 #include "idlp_permission_service.h"
 #include "dlp_permission_callback.h"
+#include "idlp_sandbox_auth_callback.h"
 #include "dlp_sandbox_change_callback_customize.h"
 #include "dlp_sandbox_change_callback.h"
 #include "open_dlp_file_callback_customize.h"
@@ -54,6 +55,8 @@ public:
     int32_t UninstallDlpSandbox(const std::string& bundleName, int32_t appIndex, int32_t userId);
     int32_t GetSandboxExternalAuthorization(int sandboxUid, const AAFwk::Want& want,
         SandBoxExternalAuthorType& authType);
+    int32_t GetSandboxExternalAuthorizationAsync(int32_t sandboxUid, const AAFwk::Want& want,
+        int32_t requestId, const sptr<IDlpSandboxAuthCallback>& callback);
     int32_t QueryDlpFileCopyableByTokenId(bool& copyable, uint32_t tokenId);
     int32_t QueryDlpFileAccess(DLPPermissionInfo& permInfo);
     int32_t IsInDlpSandbox(bool& inSandbox);

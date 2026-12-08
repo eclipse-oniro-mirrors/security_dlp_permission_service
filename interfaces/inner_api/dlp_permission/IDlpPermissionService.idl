@@ -27,6 +27,7 @@ sequenceable permission_policy..OHOS.Security.DlpPermission.SandboxInfo;
 sequenceable permission_policy..OHOS.Security.DlpPermission.FileInfo;
 sequenceable permission_policy..OHOS.Security.DlpPermission.EnterpriseInfo;
 interface OHOS.Security.DlpPermission.IDlpPermissionCallback;
+interface OHOS.Security.DlpPermission.IDlpSandboxAuthCallback;
 
 interface OHOS.Security.DlpPermission.IDlpPermissionService {
     void GenerateDlpCertificate(
@@ -58,6 +59,11 @@ interface OHOS.Security.DlpPermission.IDlpPermissionService {
         [in] int sandboxUid,
         [in] Want want,
         [out] enum SandBoxExternalAuthorType authType);
+    void GetSandboxExternalAuthorizationAsync(
+        [in] int sandboxUid,
+        [in] Want want,
+        [in] int requestId,
+        [in] IDlpSandboxAuthCallback sandboxAuthCallback);
     void SetWaterMark([in] int pid);
     void QueryDlpFileCopyableByTokenId([out] boolean copyable, [in] unsigned int tokenId);
     void QueryDlpFileAccess([out] DLPPermissionInfoParcel permInfoParcel);
