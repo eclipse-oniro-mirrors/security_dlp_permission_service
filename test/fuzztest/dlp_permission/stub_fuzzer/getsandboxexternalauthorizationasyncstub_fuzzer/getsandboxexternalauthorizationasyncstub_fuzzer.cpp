@@ -15,7 +15,6 @@
 
 #include "getsandboxexternalauthorizationasyncstub_fuzzer.h"
 
-#include <cstring>
 #include <memory>
 #include <string>
 
@@ -26,6 +25,7 @@
 #include "idlp_permission_service.h"
 #include "message_option.h"
 #include "message_parcel.h"
+#include "securec.h"
 #include "token_setproc.h"
 
 using namespace OHOS;
@@ -36,6 +36,7 @@ namespace {
 constexpr uint64_t SYSTEM_APP_MASK = 0x100000000;
 constexpr int32_t DEFAULT_USER_ID = 100;
 constexpr int32_t SA_ID_DLP_PERMISSION_SERVICE = 3521;
+constexpr size_t INT32_FIELD_NUM = 2;
 
 // In-process callback stub: SA calls back to this stub through the Proxy created by iface_cast,
 // covering both ends of the callback path.
@@ -53,7 +54,9 @@ int32_t ReadInt32At(const uint8_t* data, size_t size, size_t offset)
 {
     int32_t value = 0;
     if (offset + sizeof(int32_t) <= size) {
-        std::memcpy(&value, data + offset, sizeof(int32_t));
+        if (memcpy_s(&value, sizeof(value), data + offset, sizeof(int32_t)) != EOK) {
+            return 0;
+        }
     }
     return value;
 }
@@ -62,13 +65,13 @@ int32_t ReadInt32At(const uint8_t* data, size_t size, size_t offset)
 namespace OHOS {
 static void FuzzTest(const uint8_t* data, size_t size)
 {
-    if (data == nullptr || size < sizeof(int32_t) * 2) {
+    if (data == nullptr || size < sizeof(int32_t) * INT32_FIELD_NUM) {
         return;
     }
     int32_t sandboxUid = ReadInt32At(data, size, 0);
     int32_t requestId = ReadInt32At(data, size, sizeof(int32_t));
-    std::string bundleName(reinterpret_cast<const char*>(data + sizeof(int32_t) * 2),
-        size - sizeof(int32_t) * 2);
+    std::string bundleName(reinterpret_cast<const char*>(data + sizeof(int32_t) * INT32_FIELD_NUM),
+        size - sizeof(int32_t) * INT32_FIELD_NUM);
     AAFwk::Want want;
     want.SetBundle(bundleName);
 

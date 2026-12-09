@@ -15,7 +15,6 @@
 
 #include "getsandboxexternalauthorizationasync_fuzzer.h"
 
-#include <cstring>
 #include <pthread.h>
 #include <string>
 
@@ -24,13 +23,16 @@
 #include "idlp_sandbox_auth_callback.h"
 #include "iremote_stub.h"
 #include "mock_sandbox_init.h"
+#include "securec.h"
 
 using namespace OHOS;
 using namespace OHOS::Security::DlpPermission;
 
 namespace {
+constexpr size_t INT32_FIELD_NUM = 2;
+
 // Client-side callback stub: receives results from local pre-check/remote callback,
-// avoiding dependency on a real AMS.
+// avoiding dependency on the real ability manager.
 class FuzzSandboxAuthCallback : public IRemoteStub<IDlpSandboxAuthCallback> {
 public:
     void OnAuthResult(int32_t requestId, SandBoxExternalAuthorType authType, int32_t resultCode) override
@@ -45,7 +47,9 @@ int32_t ReadInt32At(const uint8_t* data, size_t size, size_t offset)
 {
     int32_t value = 0;
     if (offset + sizeof(int32_t) <= size) {
-        std::memcpy(&value, data + offset, sizeof(int32_t));
+        if (memcpy_s(&value, sizeof(value), data + offset, sizeof(int32_t)) != EOK) {
+            return 0;
+        }
     }
     return value;
 }
@@ -56,13 +60,13 @@ static pthread_once_t g_callOnce = PTHREAD_ONCE_INIT;
 
 static void FuzzTest(const uint8_t* data, size_t size)
 {
-    if (data == nullptr || size < sizeof(int32_t) * 2) {
+    if (data == nullptr || size < sizeof(int32_t) * INT32_FIELD_NUM) {
         return;
     }
     int32_t sandboxUid = ReadInt32At(data, size, 0);
     int32_t requestId = ReadInt32At(data, size, sizeof(int32_t));
-    std::string bundleName(reinterpret_cast<const char*>(data + sizeof(int32_t) * 2),
-        size - sizeof(int32_t) * 2);
+    std::string bundleName(reinterpret_cast<const char*>(data + sizeof(int32_t) * INT32_FIELD_NUM),
+        size - sizeof(int32_t) * INT32_FIELD_NUM);
     AAFwk::Want want;
     want.SetBundle(bundleName);
 

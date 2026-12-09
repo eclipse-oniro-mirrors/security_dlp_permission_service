@@ -15,16 +15,19 @@
 
 #include "dlpsandboxauthcallbackstub_fuzzer.h"
 
-#include <cstring>
-
 #include "dlp_permission.h"
 #include "message_option.h"
 #include "message_parcel.h"
+#include "securec.h"
 
 using namespace OHOS;
 using namespace OHOS::Security::DlpPermission;
 
 namespace {
+constexpr size_t REQUEST_ID_OFFSET = 1;
+constexpr size_t AUTH_TYPE_OFFSET = REQUEST_ID_OFFSET + sizeof(int32_t);
+constexpr size_t RESULT_CODE_OFFSET = AUTH_TYPE_OFFSET + sizeof(int32_t);
+
 class FuzzSandboxAuthCallbackStub : public DlpSandboxAuthCallbackStub {
 public:
     void OnAuthResult(int32_t requestId, SandBoxExternalAuthorType authType, int32_t resultCode) override
@@ -39,7 +42,9 @@ int32_t ReadInt32At(const uint8_t* data, size_t size, size_t offset)
 {
     int32_t value = 0;
     if (offset + sizeof(int32_t) <= size) {
-        std::memcpy(&value, data + offset, sizeof(int32_t));
+        if (memcpy_s(&value, sizeof(value), data + offset, sizeof(int32_t)) != EOK) {
+            return 0;
+        }
     }
     return value;
 }
@@ -66,14 +71,14 @@ static void FuzzTest(const uint8_t* data, size_t size)
     }
     // Write fields one by one based on input length to cover each read-failure branch of
     // requestId/authType/resultCode.
-    if (size > 1) {
-        datas.WriteInt32(ReadInt32At(data, size, 1));
+    if (size > REQUEST_ID_OFFSET) {
+        datas.WriteInt32(ReadInt32At(data, size, REQUEST_ID_OFFSET));
     }
-    if (size > 5) {
-        datas.WriteInt32(ReadInt32At(data, size, 5));
+    if (size > AUTH_TYPE_OFFSET) {
+        datas.WriteInt32(ReadInt32At(data, size, AUTH_TYPE_OFFSET));
     }
-    if (size > 9) {
-        datas.WriteInt32(ReadInt32At(data, size, 9));
+    if (size > RESULT_CODE_OFFSET) {
+        datas.WriteInt32(ReadInt32At(data, size, RESULT_CODE_OFFSET));
     }
     uint32_t code = static_cast<uint32_t>(IDlpSandboxAuthCallback::InterfaceCode::ON_AUTH_RESULT);
     if ((data[0] & 0x02) != 0) {
