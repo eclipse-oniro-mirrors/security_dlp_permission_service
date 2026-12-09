@@ -1,0 +1,90 @@
+/*
+ * Copyright (c) 2026 Huawei Device Co., Ltd.
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include "getsandboxexternalauthorizationasync_fuzzer.h"
+
+#include <cstring>
+#include <pthread.h>
+#include <string>
+
+#include "dlp_permission.h"
+#include "dlp_permission_kit.h"
+#include "idlp_sandbox_auth_callback.h"
+#include "iremote_stub.h"
+#include "mock_sandbox_init.h"
+
+using namespace OHOS;
+using namespace OHOS::Security::DlpPermission;
+
+namespace {
+// Client-side callback stub: receives results from local pre-check/remote callback,
+// avoiding dependency on a real AMS.
+class FuzzSandboxAuthCallback : public IRemoteStub<IDlpSandboxAuthCallback> {
+public:
+    void OnAuthResult(int32_t requestId, SandBoxExternalAuthorType authType, int32_t resultCode) override
+    {
+        (void)requestId;
+        (void)authType;
+        (void)resultCode;
+    }
+};
+
+int32_t ReadInt32At(const uint8_t* data, size_t size, size_t offset)
+{
+    int32_t value = 0;
+    if (offset + sizeof(int32_t) <= size) {
+        std::memcpy(&value, data + offset, sizeof(int32_t));
+    }
+    return value;
+}
+}  // namespace
+
+namespace OHOS {
+static pthread_once_t g_callOnce = PTHREAD_ONCE_INIT;
+
+static void FuzzTest(const uint8_t* data, size_t size)
+{
+    if (data == nullptr || size < sizeof(int32_t) * 2) {
+        return;
+    }
+    int32_t sandboxUid = ReadInt32At(data, size, 0);
+    int32_t requestId = ReadInt32At(data, size, sizeof(int32_t));
+    std::string bundleName(reinterpret_cast<const char*>(data + sizeof(int32_t) * 2),
+        size - sizeof(int32_t) * 2);
+    AAFwk::Want want;
+    want.SetBundle(bundleName);
+
+    sptr<FuzzSandboxAuthCallback> callback = new (std::nothrow) FuzzSandboxAuthCallback();
+    if (callback == nullptr) {
+        return;
+    }
+    DlpPermissionKit::GetSandboxExternalAuthorizationAsync(sandboxUid, want, requestId, callback);
+}
+
+bool GetSandboxExternalAuthorizationAsyncFuzzTest(const uint8_t* data, size_t size)
+{
+    pthread_once(&g_callOnce, InitTokenId);
+    FuzzTest(data, size);
+    return true;
+}
+}  // namespace OHOS
+
+/* Fuzzer entry point */
+extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)
+{
+    /* Run your code on data */
+    OHOS::GetSandboxExternalAuthorizationAsyncFuzzTest(data, size);
+    return 0;
+}
