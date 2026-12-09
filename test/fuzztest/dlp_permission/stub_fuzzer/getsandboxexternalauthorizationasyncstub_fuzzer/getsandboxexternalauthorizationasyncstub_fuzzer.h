@@ -18,8 +18,6 @@
 
 #define FUZZ_PROJECT_NAME "getsandboxexternalauthorizationasyncstub_fuzzer"
 
-#define private public
 #include "dlp_permission_service.h"
-#undef private
 
-#endif  // TEST_FUZZTEST_GET_SANDBOX_EXTERNAL_AUTHORIZATION_ASYNC_STUB_FUZZER_H
+#endif // TEST_FUZZTEST_GET_SANDBOX_EXTERNAL_AUTHORIZATION_ASYNC_STUB_FUZZER_H
