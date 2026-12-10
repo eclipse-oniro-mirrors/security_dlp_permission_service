@@ -73,7 +73,6 @@ HWTEST_F(VisitRecordFileManagerTest, GetVisitRecordList001, TestSize.Level1)
     if (addRet != DLP_OK || ret != DLP_OK) {
         // file system unavailable in UT environment: only assert no crash and tolerant return codes
         EXPECT_TRUE(ret == DLP_OK || ret == DLP_INSERT_FILE_ERROR || ret == DLP_RETENTION_UPDATE_ERROR);
-        return;
     }
     EXPECT_EQ(DLP_OK, ret);
     ASSERT_GE(infoVec.size(), static_cast<size_t>(1));
