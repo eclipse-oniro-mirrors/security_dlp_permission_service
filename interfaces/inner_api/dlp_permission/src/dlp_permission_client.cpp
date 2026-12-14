@@ -352,10 +352,10 @@ int32_t DlpPermissionClient::QueryDlpFileAccess(DLPPermissionInfo& permInfo)
         return DLP_SERVICE_ERROR_API_ONLY_FOR_SANDBOX_ERROR;
     }
 
-    auto proxy = GetProxy(false);
+    auto proxy = GetProxy(true);
     if (proxy == nullptr) {
         DLP_LOG_INFO(LABEL, "Proxy is null");
-        return DLP_OK;
+        return DLP_CALLBACK_SA_WORK_ABNORMAL;
     }
     sptr<DLPPermissionInfoParcel> permInfoyParcel = new (std::nothrow) DLPPermissionInfoParcel();
     if (permInfoyParcel == nullptr) {
