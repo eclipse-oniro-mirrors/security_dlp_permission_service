@@ -230,10 +230,13 @@ static std::string GetMimeTypeBySuffix(const std::string& suffix)
 
 static bool IsValidDlpHeader(const struct DlpHeader& head)
 {
+    uint64_t contactAccountEnd = static_cast<uint64_t>(head.contactAccountOffset) + head.contactAccountSize;
+    bool validTxtOffset = head.txtOffset == contactAccountEnd ||
+        head.txtOffset == contactAccountEnd + sizeof(int32_t);
     if (head.magic != DLP_FILE_MAGIC || head.certSize == 0 || head.certSize > DLP_MAX_CERT_SIZE ||
         head.contactAccountSize == 0 || head.contactAccountSize > DLP_MAX_CERT_SIZE ||
         head.contactAccountOffset != sizeof(struct DlpHeader) + FILE_HEAD ||
-        head.txtOffset != head.contactAccountOffset + head.contactAccountSize ||
+        !validTxtOffset ||
         head.txtSize > DLP_MAX_CONTENT_SIZE || head.hmacOffset != head.txtOffset + head.txtSize ||
         head.hmacSize != HMAC_SIZE * BYTE_TO_HEX_OPER_LENGTH || head.offlineCertSize > DLP_MAX_CERT_SIZE ||
         !(head.certOffset == head.txtOffset || head.certOffset == head.hmacOffset + head.hmacSize)) {
