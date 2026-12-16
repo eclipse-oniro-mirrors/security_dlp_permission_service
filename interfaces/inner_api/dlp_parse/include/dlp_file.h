@@ -65,6 +65,7 @@ struct DlpHeader {
     uint64_t hmacOffset;
     uint64_t offlineCertOffset;
 };
+static_assert(sizeof(struct DlpHeader) == 80, "DLPHeader size must stay 80 for forward compatibility");
 
 enum VALID_KEY_SIZE {
     DLP_KEY_LEN_128 = 16,
