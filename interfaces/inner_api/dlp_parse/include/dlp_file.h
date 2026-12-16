@@ -57,6 +57,7 @@ struct DlpHeader {
     uint32_t hmacSize;
     uint32_t contactAccountOffset;
     uint32_t contactAccountSize;
+    int32_t areaCode;
     uint32_t offlineCertSize;
     uint64_t txtOffset;
     uint64_t txtSize;
