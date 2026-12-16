@@ -29,8 +29,9 @@ using namespace OHOS::Security::DlpPermission;
 using namespace OHOS::Security::AccessToken;
 namespace OHOS {
 const int32_t EDM_UID = 3057;
-constexpr uint8_t STATUS_NUM = 2;
 static constexpr int32_t SA_ID_DLP_PERMISSION_SERVICE = 3521;
+static std::shared_ptr<DlpPermissionService> g_dlpFuzzService;
+static std::shared_ptr<DlpPermissionService> g_dlpFuzzService1;
 
 static void FuzzTest(const uint8_t* data, size_t size)
 {
@@ -39,16 +40,14 @@ static void FuzzTest(const uint8_t* data, size_t size)
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_GET_M_D_M_POLICY);
     MessageParcel reply;
     MessageOption option;
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     service->OnRemoteRequest(code, datas, reply, option);
 
     MessageParcel datas1;
     datas1.WriteInterfaceToken(IDlpPermissionService::GetDescriptor());
     MessageParcel reply1;
     MessageOption option1;
-    auto service1 = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, data[0] % STATUS_NUM);
-    service1->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service1 = g_dlpFuzzService1;
     service1->OnRemoteRequest(code, datas1, reply1, option1);
 }
 
@@ -63,6 +62,12 @@ bool GetMDMPolicyFuzzTest(const uint8_t* data, size_t size)
 extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
 {
     setuid(OHOS::EDM_UID);
+    OHOS::g_dlpFuzzService = std::make_shared<OHOS::Security::DlpPermission::DlpPermissionService>(
+        OHOS::SA_ID_DLP_PERMISSION_SERVICE, true);
+    OHOS::g_dlpFuzzService->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    OHOS::g_dlpFuzzService1 = std::make_shared<OHOS::Security::DlpPermission::DlpPermissionService>(
+        OHOS::SA_ID_DLP_PERMISSION_SERVICE, false);
+    OHOS::g_dlpFuzzService1->appStateObserver_ = new (std::nothrow) AppStateObserver();
     return 0;
 }
 

@@ -37,6 +37,7 @@ constexpr uint64_t SYSTEM_APP_MASK = 0x100000000;
 constexpr int32_t DEFAULT_USER_ID = 100;
 constexpr int32_t SA_ID_DLP_PERMISSION_SERVICE = 3521;
 constexpr size_t INT32_FIELD_NUM = 2;
+static std::shared_ptr<DlpPermissionService> g_dlpFuzzService;
 
 // In-process callback stub: SA calls back to this stub through the Proxy created by iface_cast,
 // covering both ends of the callback path.
@@ -90,7 +91,7 @@ static void FuzzTest(const uint8_t* data, size_t size)
         IDlpPermissionServiceIpcCode::COMMAND_GET_SANDBOX_EXTERNAL_AUTHORIZATION_ASYNC);
     MessageParcel reply;
     MessageOption option;
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
+    auto& service = g_dlpFuzzService;
     (void)service->RegisterAppStateObserver();
     service->OnRemoteRequest(code, datas, reply, option);
 }
@@ -108,6 +109,8 @@ extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
     AccessTokenIDEx tokenIdEx = AccessTokenKit::GetHapTokenIDEx(DEFAULT_USER_ID, "com.ohos.dlpmanager", 0);
     tokenIdEx.tokenIDEx |= SYSTEM_APP_MASK;
     SetSelfTokenID(tokenIdEx.tokenIDEx);
+    g_dlpFuzzService = std::make_shared<OHOS::Security::DlpPermission::DlpPermissionService>(
+        SA_ID_DLP_PERMISSION_SERVICE, true);
     return 0;
 }
 

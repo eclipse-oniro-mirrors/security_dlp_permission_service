@@ -37,6 +37,7 @@ static const size_t MAX_SAFE_SIZE = 1024;
 
 namespace OHOS {
 static constexpr int32_t SA_ID_DLP_PERMISSION_SERVICE = 3521;
+static std::shared_ptr<DlpPermissionService> g_dlpFuzzService;
 
 class DlpFuzzRemoteObj : public IRemoteBroker {
 public:
@@ -62,8 +63,7 @@ static void FuzzTest(const uint8_t* data, size_t size)
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_GET_WATER_MARK);
     MessageParcel reply;
     MessageOption option;
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     service->OnRemoteRequest(code, datas, reply, option);
 
     sptr<DlpFuzzRemoteObj> callbackObj = new (std::nothrow) IRemoteStub<DlpFuzzRemoteObj>();
@@ -84,6 +84,9 @@ extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
     AccessTokenIDEx tokenIdEx = AccessTokenKit::GetHapTokenIDEx(DEFAULT_USER_ID, "com.ohos.dlpmanager", 0);
     tokenIdEx.tokenIDEx |= SYSTEM_APP_MASK;
     SetSelfTokenID(tokenIdEx.tokenIDEx);
+    OHOS::g_dlpFuzzService = std::make_shared<OHOS::Security::DlpPermission::DlpPermissionService>(
+        OHOS::SA_ID_DLP_PERMISSION_SERVICE, true);
+    OHOS::g_dlpFuzzService->appStateObserver_ = new (std::nothrow) AppStateObserver();
     return 0;
 }
 

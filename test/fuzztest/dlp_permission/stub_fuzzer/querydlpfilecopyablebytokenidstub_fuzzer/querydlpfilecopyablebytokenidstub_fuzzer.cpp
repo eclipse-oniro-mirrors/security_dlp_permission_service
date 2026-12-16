@@ -35,6 +35,7 @@ static const int32_t DEFAULT_USER_ID = 100;
 
 namespace OHOS {
 static constexpr int32_t SA_ID_DLP_PERMISSION_SERVICE = 3521;
+static std::shared_ptr<DlpPermissionService> g_dlpFuzzService;
 
 static void FuzzTest(const uint8_t* data, size_t size)
 {
@@ -51,8 +52,7 @@ static void FuzzTest(const uint8_t* data, size_t size)
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_QUERY_DLP_FILE_COPYABLE_BY_TOKEN_ID);
     MessageParcel reply;
     MessageOption option;
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     service->OnRemoteRequest(code, datas, reply, option);
 }
 
@@ -69,6 +69,9 @@ extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
     AccessTokenIDEx tokenIdEx = AccessTokenKit::GetHapTokenIDEx(DEFAULT_USER_ID, "com.ohos.dlpmanager", 0);
     tokenIdEx.tokenIDEx |= SYSTEM_APP_MASK;
     SetSelfTokenID(tokenIdEx.tokenIDEx);
+    OHOS::g_dlpFuzzService = std::make_shared<OHOS::Security::DlpPermission::DlpPermissionService>(
+        OHOS::SA_ID_DLP_PERMISSION_SERVICE, true);
+    OHOS::g_dlpFuzzService->appStateObserver_ = new (std::nothrow) AppStateObserver();
     return 0;
 }
 

@@ -45,7 +45,7 @@ static const uint8_t BUFF_SIZE = 10;
 
 namespace OHOS {
 static constexpr int32_t SA_ID_DLP_PERMISSION_SERVICE = 3521;
-static constexpr uint8_t STATUS_NUM = 2;
+static std::shared_ptr<DlpPermissionService> g_dlpFuzzService1;
 static const std::string CONFIGINGO = "configInfo";
 
 static void TestGenerateCert(const uint8_t* data, size_t size)
@@ -53,23 +53,18 @@ static void TestGenerateCert(const uint8_t* data, size_t size)
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_GENERATE_DLP_CERTIFICATE);
     MessageParcel reply;
     MessageOption option;
     MessageParcel datas;
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->OnRemoteRequest(code, datas, reply, option);
 
     MessageParcel datas1;
     if (!datas1.WriteInterfaceToken(DlpPermissionServiceStub::GetDescriptor())) {
         return;
     }
-    auto service1 = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service1->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service1 = g_dlpFuzzService1;
     service1->OnRemoteRequest(code, datas1, reply, option);
 
     DlpPolicyParcel parcel;
@@ -80,9 +75,7 @@ static void TestGenerateCert(const uint8_t* data, size_t size)
     if (!datas2.WriteParcelable(&parcel)) {
         return;
     }
-    auto service2 = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service2->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service2 = g_dlpFuzzService1;
     service2->OnRemoteRequest(code, datas2, reply, option);
 }
 
@@ -91,7 +84,6 @@ static void TestParseCert(const uint8_t* data, size_t size)
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_PARSE_DLP_CERTIFICATE);
     MessageParcel reply;
     MessageOption option;
@@ -99,9 +91,7 @@ static void TestParseCert(const uint8_t* data, size_t size)
     if (!datas.WriteInterfaceToken(DlpPermissionServiceStub::GetDescriptor())) {
         return;
     }
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->OnRemoteRequest(code, datas, reply, option);
 
     MessageParcel datas1;
@@ -112,9 +102,7 @@ static void TestParseCert(const uint8_t* data, size_t size)
     if (!datas1.WriteParcelable(certParcel)) {
         return;
     }
-    auto service1 = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service1->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service1 = g_dlpFuzzService1;
     service1->OnRemoteRequest(code, datas1, reply, option);
 
     MessageParcel datas2;
@@ -130,9 +118,7 @@ static void TestParseCert(const uint8_t* data, size_t size)
     if (!datas2.WriteRemoteObject(asyncStub->AsObject())) {
         return;
     }
-    auto service2 = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service2->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service2 = g_dlpFuzzService1;
     service2->OnRemoteRequest(code, datas2, reply, option);
 }
 
@@ -141,7 +127,6 @@ static void TestInstallDlpSandbox(const uint8_t* data, size_t size)
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_INSTALL_DLP_SANDBOX);
     MessageParcel reply;
     MessageOption option;
@@ -149,9 +134,7 @@ static void TestInstallDlpSandbox(const uint8_t* data, size_t size)
     if (!datas.WriteInterfaceToken(DlpPermissionServiceStub::GetDescriptor())) {
         return;
     }
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->OnRemoteRequest(code, datas, reply, option);
 }
 
@@ -160,7 +143,6 @@ static void TestGetSandboxExternalAuthorization(const uint8_t* data, size_t size
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_GET_SANDBOX_EXTERNAL_AUTHORIZATION);
     MessageParcel reply;
     MessageOption option;
@@ -168,9 +150,7 @@ static void TestGetSandboxExternalAuthorization(const uint8_t* data, size_t size
     if (!datas.WriteInterfaceToken(DlpPermissionServiceStub::GetDescriptor())) {
         return;
     }
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->OnRemoteRequest(code, datas, reply, option);
 }
 
@@ -179,7 +159,6 @@ static void TestRegisterRegisterDlpSandboxChangeCallback(const uint8_t* data, si
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_REGISTER_DLP_SANDBOX_CHANGE_CALLBACK);
     MessageParcel reply;
     MessageOption option;
@@ -187,9 +166,7 @@ static void TestRegisterRegisterDlpSandboxChangeCallback(const uint8_t* data, si
     if (!datas.WriteInterfaceToken(DlpPermissionServiceStub::GetDescriptor())) {
         return;
     }
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->OnRemoteRequest(code, datas, reply, option);
 }
 
@@ -198,7 +175,6 @@ static void TestRegisterRegisterOpenDlpFileCallback(const uint8_t* data, size_t 
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_REGISTER_OPEN_DLP_FILE_CALLBACK);
     MessageParcel reply;
     MessageOption option;
@@ -206,9 +182,7 @@ static void TestRegisterRegisterOpenDlpFileCallback(const uint8_t* data, size_t 
     if (!datas.WriteInterfaceToken(DlpPermissionServiceStub::GetDescriptor())) {
         return;
     }
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->OnRemoteRequest(code, datas, reply, option);
 }
 
@@ -217,7 +191,6 @@ static void TestUnRegisterUnregisterOpenDlpFileCallback(const uint8_t* data, siz
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_UN_REGISTER_OPEN_DLP_FILE_CALLBACK);
     MessageParcel reply;
     MessageOption option;
@@ -225,9 +198,7 @@ static void TestUnRegisterUnregisterOpenDlpFileCallback(const uint8_t* data, siz
     if (!datas.WriteInterfaceToken(DlpPermissionServiceStub::GetDescriptor())) {
         return;
     }
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->OnRemoteRequest(code, datas, reply, option);
 }
 
@@ -236,15 +207,12 @@ static void TestSetSandboxConfig(const uint8_t* data, size_t size)
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
     MessageParcel datas;
     datas.WriteInterfaceToken(DlpPermissionServiceStub::GetDescriptor());
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_GET_SANDBOX_APP_CONFIG);
     MessageParcel reply;
     MessageOption option;
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->OnRemoteRequest(code, datas, reply, option);
 }
 
@@ -253,11 +221,8 @@ static void TestSetSandboxAppConfig(const uint8_t* data, size_t size)
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
     std::string configInfo = CONFIGINGO;
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->SetSandboxAppConfig(configInfo);
 }
 
@@ -266,10 +231,7 @@ static void TestUnRegisterDlpSandboxChangeCallback(const uint8_t* data, size_t s
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     bool flag = false;
     service->UnRegisterDlpSandboxChangeCallback(flag);
     flag = true;
@@ -281,10 +243,7 @@ static void TestDump(const uint8_t* data, size_t size)
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     std::vector<std::u16string> args;
     args.emplace_back(Str8ToStr16("-h"));
     int32_t fd = -1;
@@ -306,10 +265,7 @@ static void TestRemoveMDMPolicy(const uint8_t* data, size_t size)
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->RemoveMDMPolicy();
 }
 
@@ -318,10 +274,7 @@ static void TestClearUnreservedSandbox(const uint8_t* data, size_t size)
     if ((data == nullptr) || (size == 0)) {
         return;
     }
-    FuzzedDataProvider fdp(data, size);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->ClearUnreservedSandbox();
 }
 
@@ -331,9 +284,7 @@ static void TestRegister(const uint8_t* data, size_t size)
         return;
     }
     FuzzedDataProvider fdp(data, size);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->UnregisterAccount();
     service->RegisterAccount();
     service->DelSandboxInfoByAccount(fdp.ConsumeBool());
@@ -352,9 +303,7 @@ static void TestWaterMark(const uint8_t* data, size_t size)
         return;
     }
     FuzzedDataProvider fdp(data, size);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     service->CheckWaterMarkInfo();
     service->ChangeWaterMarkInfo();
     sptr<IDlpPermissionCallback> callback;
@@ -367,9 +316,7 @@ static void TestDomainAccount(const uint8_t* data, size_t size)
         return;
     }
     FuzzedDataProvider fdp(data, size);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE,
-        fdp.ConsumeIntegral<uint8_t>() % STATUS_NUM);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService1;
     std::string accountNameInfo = fdp.ConsumeBytesAsString(FOUR);
     service->GetDomainAccountNameInfo(accountNameInfo);
     AAFwk::Want want;
@@ -412,6 +359,9 @@ extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
     AccessTokenIDEx tokenIdEx = AccessTokenKit::GetHapTokenIDEx(DEFAULT_USER_ID, "com.ohos.dlpmanager", 0);
     tokenIdEx.tokenIDEx |= SYSTEM_APP_MASK;
     SetSelfTokenID(tokenIdEx.tokenIDEx);
+    OHOS::g_dlpFuzzService1 = std::make_shared<OHOS::Security::DlpPermission::DlpPermissionService>(
+        OHOS::SA_ID_DLP_PERMISSION_SERVICE, false);
+    OHOS::g_dlpFuzzService1->appStateObserver_ = new (std::nothrow) AppStateObserver();
     return 0;
 }
 
