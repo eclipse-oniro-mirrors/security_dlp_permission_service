@@ -75,6 +75,7 @@ DlpRawFile::DlpRawFile(int32_t dlpFd, const std::string &realType) : DlpFile(dlp
     head_.contactAccountSize = 0;
     head_.offlineCertOffset = INVALID_FILE_SIZE;
     head_.offlineCertSize = 0;
+    head_.areaCode = AREA_CODE_CHINA;
     hiaeInit_ = false;
 }
 
