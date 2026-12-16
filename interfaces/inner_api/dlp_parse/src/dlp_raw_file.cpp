@@ -138,7 +138,7 @@ int32_t DlpRawFile::SetContactAccount(const std::string& contactAccount)
     contactAccount_ = contactAccount;
     if (head_.certSize != 0) {
         head_.contactAccountSize = static_cast<uint32_t>(contactAccount.size());
-        head_.txtOffset = head_.contactAccountOffset + head_.contactAccountSize + AREA_CODE_SIZE;
+        head_.txtOffset = head_.contactAccountOffset + head_.contactAccountSize;
     }
     return DLP_OK;
 };
@@ -558,6 +558,8 @@ int32_t DlpRawFile::ReadContactAccountAndOfflineCert()
                 return DLP_PARSE_ERROR_FILE_FORMAT_ERROR;
             }
             areaCode_ = areaCode;
+        } else {
+            areaCode_ = head_.areaCode;
         }
     }
     if (head_.offlineCertSize != 0 && head_.offlineCertSize == head_.certSize) {
@@ -790,6 +792,7 @@ int32_t DlpRawFile::DoHmacAndCrypty(int32_t inPlainFileFd, off_t fileLen)
 
 int32_t DlpRawFile::DoWriteHeaderAndContactAccount(int32_t inPlainFileFd, uint64_t fileLen)
 {
+    head_.areaCode = areaCode_;
     if (write(dlpFd_, &head_, sizeof(struct DlpHeader)) != sizeof(struct DlpHeader)) {
         DLP_LOG_ERROR(LABEL, "write dlp head failed, %{public}s", strerror(errno));
         return DLP_PARSE_ERROR_FILE_OPERATE_FAIL;
@@ -826,10 +829,6 @@ int32_t DlpRawFile::DoWriteHeaderAndContactAccount(int32_t inPlainFileFd, uint64
         if (write(dlpFd_, contactAccount_.c_str(), contactAccount_.size()) !=
             static_cast<int32_t>(contactAccount_.size())) {
             DLP_LOG_ERROR(LABEL, "write dlp contact data failed, %{public}s", strerror(errno));
-            return DLP_PARSE_ERROR_FILE_OPERATE_FAIL;
-        }
-        if (write(dlpFd_, &areaCode_, sizeof(int32_t)) != sizeof(int32_t)) {
-            DLP_LOG_ERROR(LABEL, "write dlp areaCode failed, %{public}s", strerror(errno));
             return DLP_PARSE_ERROR_FILE_OPERATE_FAIL;
         }
     }
