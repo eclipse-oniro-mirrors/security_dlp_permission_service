@@ -31,6 +31,7 @@ namespace OHOS {
 static pthread_once_t g_callOnce = PTHREAD_ONCE_INIT;
 const int32_t DEFAULT_API_VERSION = 8;
 static constexpr int32_t SA_ID_DLP_PERMISSION_SERVICE = 3521;
+static std::shared_ptr<DlpPermissionService> g_dlpFuzzService;
 const PermissionDef INFO_MANAGER_TEST_PERM_DEF1 = {
     .permissionName = "open the door",
     .bundleName = "osaccount_test",
@@ -91,8 +92,7 @@ static void FuzzTest(const uint8_t* data, size_t size)
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_SET_RETENTION_STATE);
     MessageParcel reply;
     MessageOption option;
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     service->OnRemoteRequest(code, datas, reply, option);
 }
 
@@ -103,6 +103,15 @@ bool SetRetentionStateFuzzTest(const uint8_t* data, size_t size)
     return true;
 }
 } // namespace OHOS
+
+/* Fuzzer entry point */
+extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
+{
+    OHOS::g_dlpFuzzService = std::make_shared<OHOS::Security::DlpPermission::DlpPermissionService>(
+        OHOS::SA_ID_DLP_PERMISSION_SERVICE, true);
+    OHOS::g_dlpFuzzService->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    return 0;
+}
 
 /* Fuzzer entry point */
 extern "C" int LLVMFuzzerTestOneInput(const uint8_t* data, size_t size)

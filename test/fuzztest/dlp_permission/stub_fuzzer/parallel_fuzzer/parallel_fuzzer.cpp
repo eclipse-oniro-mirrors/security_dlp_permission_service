@@ -43,6 +43,7 @@ using namespace OHOS::Security::AccessToken;
 
 namespace {
 static constexpr int32_t SA_ID_DLP_PERMISSION_SERVICE = 3521;
+static std::shared_ptr<DlpPermissionService> g_dlpFuzzService;
 static const uint64_t SYSTEM_APP_MASK = 0x100000000;
 static const int32_t DEFAULT_USER_ID = 100;
 const uint32_t STRING_LENGTH = 10;
@@ -111,8 +112,7 @@ static std::string ConsumeString(FuzzedDataProvider& fdp)
 static void CallInterfaceByIndexFirst(FuzzedDataProvider& fdp, int index)
 {
     DlpPermissionServiceMethod newMethod = static_cast<DlpPermissionServiceMethod>(index);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     sptr<DlpFuzzRemoteObj> callback2 = new (std::nothrow) IRemoteStub<DlpFuzzRemoteObj>();
     sptr<IDlpPermissionCallback> callback = iface_cast<IDlpPermissionCallback>(callback2->AsObject());
     sptr<IRemoteObject> callbackRemote;
@@ -158,8 +158,7 @@ static void CallInterfaceByIndexFirst(FuzzedDataProvider& fdp, int index)
 static void CallInterfaceByIndexSecond(FuzzedDataProvider& fdp, int index)
 {
     DlpPermissionServiceMethod newMethod = static_cast<DlpPermissionServiceMethod>(index);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     sptr<DlpFuzzRemoteObj> callback2 = new (std::nothrow) IRemoteStub<DlpFuzzRemoteObj>();
     sptr<IDlpPermissionCallback> callback = iface_cast<IDlpPermissionCallback>(callback2->AsObject());
     sptr<IRemoteObject> callbackRemote;
@@ -197,8 +196,7 @@ static void CallInterfaceByIndexSecond(FuzzedDataProvider& fdp, int index)
 static void CallInterfaceByIndexThird(FuzzedDataProvider& fdp, int index)
 {
     DlpPermissionServiceMethod newMethod = static_cast<DlpPermissionServiceMethod>(index);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     sptr<DlpFuzzRemoteObj> callback2 = new (std::nothrow) IRemoteStub<DlpFuzzRemoteObj>();
     sptr<IDlpPermissionCallback> callback = iface_cast<IDlpPermissionCallback>(callback2->AsObject());
     sptr<IRemoteObject> callbackRemote;
@@ -230,8 +228,7 @@ static void CallInterfaceByIndexThird(FuzzedDataProvider& fdp, int index)
 static void CallInterfaceByIndexFourth(FuzzedDataProvider& fdp, int index)
 {
     DlpPermissionServiceMethod newMethod = static_cast<DlpPermissionServiceMethod>(index);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     sptr<DlpFuzzRemoteObj> callback2 = new (std::nothrow) IRemoteStub<DlpFuzzRemoteObj>();
     sptr<IDlpPermissionCallback> callback = iface_cast<IDlpPermissionCallback>(callback2->AsObject());
     sptr<IRemoteObject> callbackRemote;
@@ -262,8 +259,7 @@ static void CallInterfaceByIndexFourth(FuzzedDataProvider& fdp, int index)
 static void CallInterfaceByIndexFifth(FuzzedDataProvider& fdp, int index)
 {
     DlpPermissionServiceMethod newMethod = static_cast<DlpPermissionServiceMethod>(index);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     sptr<DlpFuzzRemoteObj> callback2 = new (std::nothrow) IRemoteStub<DlpFuzzRemoteObj>();
     sptr<IDlpPermissionCallback> callback = iface_cast<IDlpPermissionCallback>(callback2->AsObject());
     sptr<IRemoteObject> callbackRemote;
@@ -300,8 +296,7 @@ static void CallInterfaceByIndexFifth(FuzzedDataProvider& fdp, int index)
 static void CallInterfaceByIndexSixth(FuzzedDataProvider& fdp, int index)
 {
     DlpPermissionServiceMethod newMethod = static_cast<DlpPermissionServiceMethod>(index);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     sptr<DlpFuzzRemoteObj> callback2 = new (std::nothrow) IRemoteStub<DlpFuzzRemoteObj>();
     sptr<IDlpPermissionCallback> callback = iface_cast<IDlpPermissionCallback>(callback2->AsObject());
     sptr<IRemoteObject> callbackRemote;
@@ -333,8 +328,7 @@ static void CallInterfaceByIndexSixth(FuzzedDataProvider& fdp, int index)
 static void CallInterfaceByIndexSeventh(FuzzedDataProvider& fdp, int index)
 {
     DlpPermissionServiceMethod newMethod = static_cast<DlpPermissionServiceMethod>(index);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     sptr<DlpFuzzRemoteObj> callback2 = new (std::nothrow) IRemoteStub<DlpFuzzRemoteObj>();
     sptr<IDlpPermissionCallback> callback = iface_cast<IDlpPermissionCallback>(callback2->AsObject());
     sptr<IRemoteObject> callbackRemote;
@@ -370,8 +364,7 @@ static void CallInterfaceByIndexSeventh(FuzzedDataProvider& fdp, int index)
 static void CallInterfaceByIndexEighth(FuzzedDataProvider& fdp, int index)
 {
     DlpPermissionServiceMethod newMethod = static_cast<DlpPermissionServiceMethod>(index);
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    auto& service = g_dlpFuzzService;
     sptr<DlpFuzzRemoteObj> callback2 = new (std::nothrow) IRemoteStub<DlpFuzzRemoteObj>();
     sptr<IDlpPermissionCallback> callback = iface_cast<IDlpPermissionCallback>(callback2->AsObject());
     sptr<IRemoteObject> callbackRemote;
@@ -457,6 +450,9 @@ extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
     AccessTokenIDEx tokenIdEx = AccessTokenKit::GetHapTokenIDEx(DEFAULT_USER_ID, "com.ohos.dlpmanager", 0);
     tokenIdEx.tokenIDEx |= SYSTEM_APP_MASK;
     SetSelfTokenID(tokenIdEx.tokenIDEx);
+    g_dlpFuzzService = std::make_shared<OHOS::Security::DlpPermission::DlpPermissionService>(
+        SA_ID_DLP_PERMISSION_SERVICE, true);
+    g_dlpFuzzService->appStateObserver_ = new (std::nothrow) AppStateObserver();
     return 0;
 }
 

@@ -28,7 +28,6 @@
 
 using namespace OHOS::Security::DlpPermission;
 using namespace OHOS::Security::AccessToken;
-constexpr u_int8_t STATUS_NUM = 2;
 
 class RegisterOpenDlpFileCallbackStubFuzzer : public OpenDlpFileCallbackCustomize {
 public:
@@ -46,6 +45,9 @@ static const int32_t DEFAULT_USER_ID = 100;
 namespace OHOS {
 static constexpr int32_t SA_ID_DLP_PERMISSION_SERVICE = 3521;
 
+static std::shared_ptr<DlpPermissionService> g_dlpFuzzService;
+static std::shared_ptr<DlpPermissionService> g_dlpFuzzService1;
+
 static void FuzzTest(const uint8_t* data, size_t size)
 {
     MessageParcel datas;
@@ -58,9 +60,7 @@ static void FuzzTest(const uint8_t* data, size_t size)
     uint32_t code = static_cast<uint32_t>(IDlpPermissionServiceIpcCode::COMMAND_REGISTER_OPEN_DLP_FILE_CALLBACK);
     MessageParcel reply;
     MessageOption option;
-    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
-    service->appStateObserver_ = new (std::nothrow) AppStateObserver();
-    service->OnRemoteRequest(code, datas, reply, option);
+    g_dlpFuzzService->OnRemoteRequest(code, datas, reply, option);
 
     MessageParcel datas1;
     datas1.WriteInterfaceToken(IDlpPermissionService::GetDescriptor());
@@ -71,9 +71,7 @@ static void FuzzTest(const uint8_t* data, size_t size)
     }
     MessageParcel reply1;
     MessageOption option1;
-    auto service1 = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, data[0] % STATUS_NUM);
-    service1->appStateObserver_ = new (std::nothrow) AppStateObserver();
-    service1->OnRemoteRequest(code, datas1, reply1, option1);
+    g_dlpFuzzService1->OnRemoteRequest(code, datas1, reply1, option1);
 }
 
 bool RegisterRegisterOpenDlpFileCallbackStubFuzzer(const uint8_t* data, size_t size)
@@ -89,6 +87,13 @@ extern "C" int LLVMFuzzerInitialize(int *argc, char ***argv)
     AccessTokenIDEx tokenIdEx = AccessTokenKit::GetHapTokenIDEx(DEFAULT_USER_ID, "com.ohos.dlpmanager", 0);
     tokenIdEx.tokenIDEx |= SYSTEM_APP_MASK;
     SetSelfTokenID(tokenIdEx.tokenIDEx);
+
+    OHOS::g_dlpFuzzService = std::make_shared<OHOS::Security::DlpPermission::DlpPermissionService>(
+        OHOS::SA_ID_DLP_PERMISSION_SERVICE, true);
+    OHOS::g_dlpFuzzService->appStateObserver_ = new (std::nothrow) AppStateObserver();
+    OHOS::g_dlpFuzzService1 = std::make_shared<OHOS::Security::DlpPermission::DlpPermissionService>(
+        OHOS::SA_ID_DLP_PERMISSION_SERVICE, false);
+    OHOS::g_dlpFuzzService1->appStateObserver_ = new (std::nothrow) AppStateObserver();
     return 0;
 }
 
