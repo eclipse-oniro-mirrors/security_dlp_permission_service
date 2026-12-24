@@ -168,6 +168,7 @@ ohos_shared_library("dlp_permission_service") {
     "sa_common/bundle_manager_adapter.cpp",
     "sa_common/dlp_common_func.cpp",
     "sa_common/dlp_feature_info.cpp",
+    "sa_common/dlp_service_reporter.cpp",
     "sa_common/permission_manager_adapter.cpp",
     "sa_common/dlp_ability_adapter.cpp",
     "sa_common/dlp_ability_conn.cpp",

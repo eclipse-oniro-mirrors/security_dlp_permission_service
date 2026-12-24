@@ -105,6 +105,7 @@ public:
     int32_t QueryOpenedEnterpriseDlpFiles(const std::string& label, std::vector<std::string>& resultUris) override;
     int32_t CloseOpenedEnterpriseDlpFiles(const std::string& label) override;
     int32_t SetEnterpriseInfos(const EnterpriseInfo& enterpriseInfo) override;
+    int32_t ReportInterfaceCall(const std::string& funcName, int32_t elapsedMs) override;
     void OnAddSystemAbility(int32_t systemAbilityId, const std::string &deviceId) override;
 
 private:

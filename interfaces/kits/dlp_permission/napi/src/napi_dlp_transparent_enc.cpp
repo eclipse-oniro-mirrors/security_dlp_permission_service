@@ -24,6 +24,7 @@
 #include "napi/native_node_api.h"
 #include "napi_common.h"
 #include "napi_dlp_permission_common.h"
+#include "napi_dfx_call_scope.h"
 #include "parameters.h"
 
 namespace OHOS {
@@ -163,6 +164,7 @@ void SetControlledAppListsExecute(napi_env env, void *data)
         return;
     }
 
+    NapiDfxCallScope dfxScope("setControlledAppLists");
     int32_t res = DlpTransparentEncManager::GetInstance().SetControlledAppLists(
         asyncContext->appLists, asyncContext->userId, asyncContext->userIdSet);
     asyncContext->errCode = ConvertCredentialError(res);
@@ -212,6 +214,7 @@ napi_value SetControlledAppLists(napi_env env, napi_callback_info cbInfo)
     NAPI_CALL(env, napi_create_promise(env, &asyncContextPtr->deferred, &result));
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "SetControlledAppLists", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "setControlledAppLists";
     NAPI_CALL(
         env, napi_create_async_work(env, nullptr, resource, SetControlledAppListsExecute, SetControlledAppListsComplete,
                                     static_cast<void *>(asyncContext), &(asyncContext->work)));
@@ -256,6 +259,7 @@ void ProcessPluginCommandExecute(napi_env env, void *data)
         return;
     }
 
+    NapiDfxCallScope dfxScope("processPluginCommand");
     int32_t res = DlpTransparentEncManager::GetInstance().ProcessPluginCommand(
         asyncContext->code, asyncContext->message, asyncContext->result);
     asyncContext->errCode = ConvertCredentialError(res);
@@ -305,6 +309,7 @@ napi_value ProcessPluginCommand(napi_env env, napi_callback_info cbInfo)
     NAPI_CALL(env, napi_create_promise(env, &asyncContextPtr->deferred, &result));
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "ProcessPluginCommand", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "processPluginCommand";
     NAPI_CALL(env,
               napi_create_async_work(env, nullptr, resource, ProcessPluginCommandExecute, ProcessPluginCommandComplete,
                                      static_cast<void *>(asyncContext), &(asyncContext->work)));
@@ -322,6 +327,7 @@ void GetControlledAppListsExecute(napi_env env, void *data)
         return;
     }
 
+    NapiDfxCallScope dfxScope("getControlledAppLists");
     int32_t res = DlpTransparentEncManager::GetInstance().GetControlledAppLists(asyncContext->appLists);
     asyncContext->errCode = ConvertCredentialError(res);
 }
@@ -375,6 +381,7 @@ napi_value GetControlledAppLists(napi_env env, napi_callback_info cbInfo)
     NAPI_CALL(env, napi_create_promise(env, &asyncContextPtr->deferred, &result));
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "GetControlledAppLists", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "getControlledAppLists";
     NAPI_CALL(
         env, napi_create_async_work(env, nullptr, resource, GetControlledAppListsExecute, GetControlledAppListsComplete,
                                     static_cast<void *>(asyncContext), &(asyncContext->work)));

@@ -14,6 +14,7 @@
  */
 
 #include "napi_dia_common.h"
+#include "dlp_napi_reporter.h"
 #include "napi_dia_error_msg.h"
 #include "napi_dia_log_adapter.h"
 
@@ -38,6 +39,12 @@ CommonAsyncContext::~CommonAsyncContext()
         napi_delete_async_work(env, work);
         work = nullptr;
     }
+#ifdef FILE_IDENTIFY_ENABLE
+    if (!funcName.empty() && errCode != 0) {
+        auto &reporter = OHOS::Security::DlpPermission::DlpNapiReporter::GetInstance();
+        reporter.ReportInterfaceFault(funcName, errCode, GetDIAJsErrMsg(NativeCodeToDIAJsCode(errCode)));
+    }
+#endif
 }
 
 napi_value GenerateBusinessError(napi_env env, int32_t diaErrCode, const std::string &diaErrMsg)

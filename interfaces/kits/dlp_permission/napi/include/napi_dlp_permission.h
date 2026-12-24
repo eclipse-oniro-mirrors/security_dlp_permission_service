@@ -50,32 +50,25 @@ private:
     static void IsDlpFileComplete(napi_env env, napi_status status, void* data);
     static napi_value IsDlpFile(napi_env env, napi_callback_info cbInfo);
 
-    static void AddDlpLinkFileExcute(napi_env env, void* data);
-    static void AddDlpLinkFileComplete(napi_env env, napi_status status, void* data);
+    // Shared completion callback of the async dlp link / recover / close bindings, defined in
+    // napi_dlp_permission_link.cpp.
+    template<typename ContextT>
+    static void AsyncWorkComplete(napi_env env, napi_status status, void* data);
+
+    // Common skeleton of the async dlp link / recover / close bindings: checks, parameter parsing
+    // and async work submission, with the core business call passed in as the Execute parameter.
+    // Defined in napi_dlp_permission_link.cpp.
+    template<typename ContextT, void (*Execute)(ContextT&)>
+    static napi_value StartAsyncWork(napi_env env, napi_callback_info cbInfo, bool checkPermission,
+        const char* resourceName, const char* funcName,
+        bool (*getParams)(const napi_env, const napi_callback_info, ContextT&));
+
     static napi_value AddDlpLinkFile(napi_env env, napi_callback_info cbInfo);
-
-    static void StopDlpLinkFileExcute(napi_env env, void* data);
-    static void StopDlpLinkFileComplete(napi_env env, napi_status status, void* data);
     static napi_value StopDlpLinkFile(napi_env env, napi_callback_info cbInfo);
-
-    static void ReplaceDlpLinkFileExcute(napi_env env, void* data);
-    static void ReplaceDlpLinkFileComplete(napi_env env, napi_status status, void* data);
     static napi_value ReplaceDlpLinkFile(napi_env env, napi_callback_info cbInfo);
-
-    static void RestartDlpLinkFileExcute(napi_env env, void* data);
-    static void RestartDlpLinkFileComplete(napi_env env, napi_status status, void* data);
     static napi_value RestartDlpLinkFile(napi_env env, napi_callback_info cbInfo);
-
-    static void DeleteDlpLinkFileExcute(napi_env env, void* data);
-    static void DeleteDlpLinkFileComplete(napi_env env, napi_status status, void* data);
     static napi_value DeleteDlpLinkFile(napi_env env, napi_callback_info cbInfo);
-
-    static void RecoverDlpFileExcute(napi_env env, void* data);
-    static void RecoverDlpFileComplete(napi_env env, napi_status status, void* data);
     static napi_value RecoverDlpFile(napi_env env, napi_callback_info cbInfo);
-
-    static void CloseDlpFileExcute(napi_env env, void* data);
-    static void CloseDlpFileComplete(napi_env env, napi_status status, void* data);
     static napi_value CloseDlpFile(napi_env env, napi_callback_info cbInfo);
 
     static void InstallDlpSandboxExcute(napi_env env, void* data);

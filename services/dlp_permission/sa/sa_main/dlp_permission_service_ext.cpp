@@ -31,6 +31,7 @@
 #include "sandbox_config_kv_data_storage.h"
 #include "visit_record_file_manager.h"
 #include "critical_helper.h"
+#include "dlp_service_reporter.h"
 #include "alg_utils.h"
 #include "string_ex.h"
 #include "account_adapt.h"
@@ -447,6 +448,7 @@ int DlpPermissionService::Dump(int fd, const std::vector<std::u16string>& args)
 
 int DlpPermissionService::SetEnterprisePolicy(const std::string& policy)
 {
+    DlpServiceCallScope dfxScope("setEnterprisePolicy");
     CriticalHelper criticalHelper("SetEnterprisePolicy");
     auto observer = GetAppStateObserver(CurrentTaskState::SHORT_TASK);
     if (observer == nullptr) {
@@ -525,6 +527,7 @@ int DlpPermissionService::SetFileInfo(const std::string& uri, const FileInfo& fi
 int32_t DlpPermissionService::QueryOpenedEnterpriseDlpFiles(const std::string& label,
     std::vector<std::string>& resultUris)
 {
+    DlpServiceCallScope dfxScope("queryOpenedEnterpriseDlpFiles");
     CriticalHelper criticalHelper("QueryOpenedEnterpriseDlpFiles");
     auto observer = GetAppStateObserver(CurrentTaskState::SHORT_TASK);
     if (observer == nullptr) {
@@ -552,6 +555,7 @@ int32_t DlpPermissionService::QueryOpenedEnterpriseDlpFiles(const std::string& l
 
 int32_t DlpPermissionService::CloseOpenedEnterpriseDlpFiles(const std::string& label)
 {
+    DlpServiceCallScope dfxScope("closeOpenedEnterpriseDlpFiles");
     CriticalHelper criticalHelper("CloseOpenedEnterpriseDlpFiles");
     auto observer = GetAppStateObserver(CurrentTaskState::SHORT_TASK);
     if (observer == nullptr) {
@@ -617,6 +621,13 @@ int32_t DlpPermissionService::SetEnterpriseInfos(const EnterpriseInfo& enterpris
         return DLP_SERVICE_ERROR_VALUE_INVALID;
     }
 
+    return DLP_OK;
+}
+// Record one invocation of an interface executed locally in the caller process, the funcName
+// whitelist and the caller bundle name are resolved by the reporter.
+int32_t DlpPermissionService::ReportInterfaceCall(const std::string& funcName, int32_t elapsedMs)
+{
+    DlpServiceReporter::GetInstance().ReportInterfaceCall(funcName, static_cast<int64_t>(elapsedMs));
     return DLP_OK;
 }
 } // namespace DlpPermission

@@ -1,4 +1,4 @@
-# Copyright (c) 2023 Huawei Device Co., Ltd.
+# Copyright (c) 2026 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -13,33 +13,19 @@
 
 domain: DLP
 
-DLP_PERMISSION_REPORT:
-  __BASE: {type: SECURITY, level: CRITICAL, desc: dlp permission check error}
-  CODE: {type: INT32, desc: error code}
-  CALLER_TOKENID: {type: UINT32, desc: caller token id}
+INTERFACE_CALL:
+  __BASE: {type: STATISTIC, level: CRITICAL, desc: Interface calling event, preserve: true}
+  CALLER_NAME: {type: STRING, arrsize: 30, desc: caller bundle name}
+  FUNC_NAME: {type: STRING, desc: function name}
+  CALL_COUNT: {type: INT64, desc: call count}
+  TOTAL_EXECUTION_TIME: {type: INT64, desc: total execution time}
 
-DLP_FILE_CREATE:
-  __BASE: {type: FAULT, level: CRITICAL, desc: create dlp file error}
-  CODE: {type: INT32, desc: error code}
-  USER_ID: {type: INT32, desc: current user id}
-  REASON: {type: STRING, desc: error reason}
-
-DLP_FILE_CREATE_EVENT:
-  __BASE: {type: BEHAVIOR, level: MINOR, desc: create dlp file event}
-  CODE: {type: INT32, desc: event code}
-  USER_ID: {type: INT32, desc: current user id}
-
-DLP_FILE_OPEN:
-  __BASE: {type: FAULT, level: CRITICAL, desc: open dlp file error}
-  CODE: {type: INT32, desc: error code}
-  USER_ID: {type: INT32, desc: current user id}
-  SANDBOX_PKGNAME: {type: STRING, desc: sandbox package name}
-  SANDBOX_INDEX: {type: INT32, desc: sandbox index}
-  REASON: {type: STRING, desc: error reason}
-
-DLP_FILE_OPEN_EVENT:
-  __BASE: {type: BEHAVIOR, level: MINOR, desc: open dlp file event}
-  CODE: {type: INT32, desc: event code}
-  USER_ID: {type: INT32, desc: current user id}
-  SANDBOX_PKGNAME: {type: STRING, desc: sandbox package name}
-  SANDBOX_INDEX: {type: INT32, desc: sandbox index}
+INTERFACE_FAULT:
+  __BASE: {type: FAULT, level: CRITICAL, desc: Interface fault event, preserve: true}
+  MODULE_NAME: {type: STRING, desc: module_name}
+  APP_VERSION_ID: {type: STRING, desc: application version}
+  CALLER_NAME: {type: STRING, arrsize: 30, desc: caller bundle name}
+  FUNC_NAME: {type: STRING, desc: function name}
+  OS_ACCOUNT_ID: {type: INT64, desc: os account id}
+  ERROR_CODE: {type: INT64, desc: error code}
+  FAULT_INFO: {type: STRING, desc: error information}

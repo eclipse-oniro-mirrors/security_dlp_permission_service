@@ -37,6 +37,9 @@ struct CommonAsyncContext {
     napi_deferred deferred = nullptr;  // promise handle
     napi_ref callbackRef = nullptr;    // callback handle
     napi_async_work work = nullptr;    // work handle
+    // For DFX reporting: the napi interface name, set by each interface entry after params parsing.
+    // Empty means the context is only used for parsing and should not be reported.
+    std::string funcName;
 };
 
 napi_value GenerateBusinessError(napi_env env, int32_t diaErrCode, const std::string &diaErrMsg);

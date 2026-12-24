@@ -20,6 +20,7 @@
 #include "application_context.h"
 #include "dlp_fuse_helper.h"
 #include "dlp_file_kits.h"
+#include "dlp_napi_reporter.h"
 #include "dlp_permission.h"
 #include "dlp_permission_log.h"
 #include "dlp_permission_kit.h"
@@ -80,6 +81,7 @@ napi_value NapiDlpPermission::GenerateDlpFile(napi_env env, napi_callback_info c
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "GenerateDlpFile", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "generateDLPFile";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, GenerateDlpFileExcute, GenerateDlpFileComplete,
         static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work_with_qos(env, asyncContext->work, napi_qos_user_initiated));
@@ -185,6 +187,7 @@ napi_value NapiDlpPermission::OpenDlpFile(napi_env env, napi_callback_info cbInf
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "OpenDlpFile", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "openDLPFile";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, OpenDlpFileExcute, OpenDlpFileComplete,
         static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work_with_qos(env, asyncContext->work, napi_qos_user_initiated));
@@ -319,6 +322,7 @@ napi_value NapiDlpPermission::IsDlpFile(napi_env env, napi_callback_info cbInfo)
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "IsDlpFile", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "isDLPFile";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, IsDlpFileExcute, IsDlpFileComplete,
         static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));

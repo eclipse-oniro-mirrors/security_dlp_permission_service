@@ -876,6 +876,20 @@ int32_t DlpPermissionClient::SetEnterpriseInfos(const EnterpriseInfo& enterprise
     }
     return proxy->SetEnterpriseInfos(enterpriseInfo);
 }
+
+int32_t DlpPermissionClient::ReportInterfaceCall(const std::string& funcName, int32_t elapsedMs)
+{
+    if (funcName.empty()) {
+        return DLP_SERVICE_ERROR_VALUE_INVALID;
+    }
+    // best effort: never load the SA for a statistic, drop it when the service is not running
+    auto proxy = GetProxy(false);
+    if (proxy == nullptr) {
+        DLP_LOG_ERROR(LABEL, "Proxy is null");
+        return DLP_SERVICE_ERROR_SERVICE_NOT_EXIST;
+    }
+    return proxy->ReportInterfaceCall(funcName, elapsedMs);
+}
 }  // namespace DlpPermission
 }  // namespace Security
 }  // namespace OHOS

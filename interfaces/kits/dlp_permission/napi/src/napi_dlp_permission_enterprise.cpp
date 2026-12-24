@@ -32,6 +32,7 @@
 #include "napi/native_node_api.h"
 #include "napi_common.h"
 #include "napi_dlp_permission_common.h"
+#include "napi_dfx_call_scope.h"
 #include "permission_policy.h"
 #include "securec.h"
 #include "tokenid_kit.h"
@@ -95,6 +96,7 @@ napi_value NapiDlpPermission::CloseOpenedEnterpriseDlpFiles(napi_env env, napi_c
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "CloseOpenedEnterpriseDlpFiles", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "closeOpenedEnterpriseDlpFiles";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, CloseOpenedEnterpriseDlpFilesExcute,
         CloseOpenedEnterpriseDlpFilesComplete, static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work_with_qos(env, asyncContext->work, napi_qos_user_initiated));
@@ -165,6 +167,7 @@ napi_value NapiDlpPermission::QueryOpenedEnterpriseDlpFiles(napi_env env, napi_c
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "QueryOpenedEnterpriseDlpFiles", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "queryOpenedEnterpriseDlpFiles";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, QueryOpenedEnterpriseDlpFilesExcute,
         QueryOpenedEnterpriseDlpFilesComplete, static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work_with_qos(env, asyncContext->work, napi_qos_user_initiated));
@@ -217,6 +220,7 @@ napi_value NapiDlpPermission::ProcessDomainAccount(napi_env env, napi_callback_i
     }
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "ProcessDomainAccount", NAPI_AUTO_LENGTH, &resource));
+    asyncContextPtr->funcName = "generateDlpFileForEnterprise";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, GenerateDlpFileForEnterpriseExcute,
         GenerateDlpFileForEnterpriseComplete, static_cast<void*>(asyncContextPtr.get()), &(asyncContextPtr->work)));
     NAPI_CALL(env, napi_queue_async_work_with_qos(env, asyncContextPtr->work, napi_qos_user_initiated));
@@ -251,6 +255,7 @@ void NapiDlpPermission::GenerateDlpFileForEnterpriseExcute(napi_env env, void* d
         return;
     }
 
+    NapiDfxCallScope dfxScope("generateDlpFileForEnterprise");
     asyncContext->errCode = EnterpriseSpaceDlpPermissionKit::GetInstance()->EncryptDlpFile(
         asyncContext->property, asyncContext->customProperty, asyncContext->plaintextFd, asyncContext->dlpFd);
 }
@@ -285,6 +290,7 @@ napi_value NapiDlpPermission::DecryptDlpFile(napi_env env, napi_callback_info cb
     if (!GetDecryptDlpFileParam(env, cbInfo, *asyncContextPtr)) {
         return nullptr;
     }
+    asyncContextPtr->funcName = "decryptDlpFile";
     napi_value result = nullptr;
     if (asyncContextPtr->callbackRef == nullptr) {
         DLP_LOG_DEBUG(LABEL, "Create promise");
@@ -311,6 +317,7 @@ void NapiDlpPermission::DecryptDlpFileExcute(napi_env env, void* data)
         return;
     }
 
+    NapiDfxCallScope dfxScope("decryptDlpFile");
     asyncContext->errCode = EnterpriseSpaceDlpPermissionKit::GetInstance()->DecryptDlpFile(
         asyncContext->plainFileFd, asyncContext->dlpFd);
 }
@@ -345,6 +352,7 @@ napi_value NapiDlpPermission::QueryDlpPolicy(napi_env env, napi_callback_info cb
     if (!GetQueryDlpPolicyParam(env, cbInfo, *asyncContextPtr)) {
         return nullptr;
     }
+    asyncContextPtr->funcName = "queryDlpPolicy";
     napi_value result = nullptr;
     if (asyncContextPtr->callbackRef == nullptr) {
         DLP_LOG_DEBUG(LABEL, "Create promise");
@@ -371,6 +379,7 @@ void NapiDlpPermission::QueryDlpPolicyExcute(napi_env env, void* data)
         return;
     }
 
+    NapiDfxCallScope dfxScope("queryDlpPolicy");
     asyncContext->errCode = EnterpriseSpaceDlpPermissionKit::GetInstance()->QueryDlpFileProperty(
         asyncContext->dlpFd, asyncContext->policyJsonString);
 }
@@ -414,6 +423,7 @@ napi_value NapiDlpPermission::SetEnterprisePolicy(napi_env env, napi_callback_in
     if (!GetSetEnterprisePolicyParams(env, cbInfo, *asyncContext)) {
         return nullptr;
     }
+    asyncContext->funcName = "setEnterprisePolicy";
     asyncContext->errCode = DlpPermissionKit::SetEnterprisePolicy(asyncContext->policy);
     if (asyncContext->errCode != DLP_OK) {
         DlpNapiThrow(env, asyncContext->errCode, GetJsErrMsg(asyncContext->errCode));

@@ -258,6 +258,8 @@ void StartUIExtensionAbility(std::shared_ptr<UIExtensionRequestContext> asyncCon
         return;
     } while (0);
 
+    // Record the error code for DFX fault reporting before rejecting the promise
+    asyncContext->errCode = errCode;
     napi_value error = GenerateBusinessError(asyncContext->env, errCode, errMsg);
     napi_reject_deferred(asyncContext->env, asyncContext->deferred, error);
     asyncContext->deferred = nullptr;
@@ -333,6 +335,8 @@ void StartUIExtensionAbilityWithWindow(std::shared_ptr<UIExtensionRequestContext
         return;
     } while (0);
 
+    // Record the error code for DFX fault reporting before rejecting the promise
+    asyncContext->errCode = errCode;
     napi_value error = GenerateBusinessError(asyncContext->env, errCode, errMsg);
     napi_reject_deferred(asyncContext->env, asyncContext->deferred, error);
     asyncContext->deferred = nullptr;

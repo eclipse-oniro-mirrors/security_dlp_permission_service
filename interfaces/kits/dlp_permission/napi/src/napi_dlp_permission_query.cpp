@@ -75,6 +75,7 @@ napi_value NapiDlpPermission::GetDLPPermissionInfo(napi_env env, napi_callback_i
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "GetDLPPermissionInfo", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "getDLPPermissionInfo";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, GetDLPPermissionInfoExcute,
         GetDLPPermissionInfoComplete, static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
@@ -143,6 +144,7 @@ napi_value NapiDlpPermission::IsInSandbox(napi_env env, napi_callback_info cbInf
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "IsInSandbox", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "isInSandbox";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, IsInSandboxExcute, IsInSandboxComplete,
         static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
@@ -210,6 +212,7 @@ napi_value NapiDlpPermission::GetDlpSupportFileType(napi_env env, napi_callback_
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "GetDlpSupportFileType", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "getDLPSupportedFileTypes";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, GetDlpSupportFileTypeExcute,
         GetDlpSupportFileTypeComplete, static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
@@ -278,6 +281,7 @@ napi_value NapiDlpPermission::GetDlpGatheringPolicy(napi_env env, napi_callback_
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "GetDlpGatheringPolicy", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "getDLPGatheringPolicy";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, GetDlpGatheringPolicyExcute,
         GetDlpGatheringPolicyComplete, static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
@@ -331,6 +335,7 @@ napi_value NapiDlpPermission::IsDLPFeatureProvided(napi_env env, napi_callback_i
     NAPI_CALL(env, napi_create_promise(env, &asyncContextPtr->deferred, &result));
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "IsDLPFeatureProvided", NAPI_AUTO_LENGTH, &resource));
+    asyncContextPtr->funcName = "isDLPFeatureProvided";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, IsDLPFeatureProvidedExcute,
         IsDLPFeatureProvidedComplete, static_cast<void*>(asyncContextPtr.get()), &(asyncContextPtr->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContextPtr->work));
@@ -381,6 +386,7 @@ napi_value NapiDlpPermission::GetDLPSuffix(napi_env env, napi_callback_info cbIn
         return nullptr;
     }
     std::unique_ptr<GetSuffixAsyncContext> callbackPtr { asyncContext };
+    asyncContext->funcName = "getDLPSuffix";
 
     napi_value result = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, DLP_FILE_SUFFIX.c_str(), NAPI_AUTO_LENGTH, &result));
@@ -402,6 +408,7 @@ napi_value NapiDlpPermission::GetOriginalFileName(napi_env env, napi_callback_in
     if (!GetOriginalFilenameParams(env, cbInfo, *asyncContext)) {
         return nullptr;
     }
+    asyncContext->funcName = "getOriginalFileName";
 
     std::string resultStr =
         asyncContext->dlpFilename.substr(0, asyncContext->dlpFilename.size() - DLP_FILE_SUFFIX.size());

@@ -19,7 +19,9 @@
 #include "napi/native_api.h"
 #include "napi/native_node_api.h"
 #include "napi_common.h"
+#include "dlp_napi_reporter.h"
 #include "napi_dlp_permission_common.h"
+#include "napi_dfx_call_scope.h"
 #include "securec.h"
 #include "accesstoken_kit.h"
 #include "dlp_permission.h"
@@ -354,6 +356,39 @@ static void* DlpStaticHandle(napi_env env)
 }
 #endif
 
+// Register the plugin through the credential library or the connection client.
+// Returns 0 on success; on failure the fault is reported via dfxScope and the caller
+// deletes the plugin and throws the error to js.
+static int32_t DoRegisterPlugin(napi_env env, NapiDlpConnectionPlugin* plugin, uint64_t& pluginId,
+    DlpNapiCallScope& dfxScope)
+{
+#ifdef SUPPORT_DLP_CREDENTIAL
+    std::lock_guard<std::mutex> lock(g_lockDlpStatic);
+    if (DlpStaticHandle(env) == nullptr) {
+        dfxScope.SetFault(DLP_SERVICE_ERROR_VALUE_INVALID,
+            GetJsErrMsg(NativeCodeToJsCode(DLP_SERVICE_ERROR_VALUE_INVALID)));
+        return DLP_SERVICE_ERROR_VALUE_INVALID;
+    }
+    void *func = dlsym(g_dlpStaticHandle, "Connection_Set");
+    if (func == nullptr) {
+        DLP_LOG_ERROR(LABEL, "get func is error.");
+        dfxScope.SetFault(DLP_SERVICE_ERROR_VALUE_INVALID,
+            GetJsErrMsg(NativeCodeToJsCode(DLP_SERVICE_ERROR_VALUE_INVALID)));
+        return DLP_SERVICE_ERROR_VALUE_INVALID;
+    }
+    Connection_Set dlpFunc = reinterpret_cast<Connection_Set>(func);
+    if (dlpFunc == nullptr) {
+        DLP_LOG_ERROR(LABEL, "get dlpFunc is error.");
+        dfxScope.SetFault(DLP_SERVICE_ERROR_VALUE_INVALID,
+            GetJsErrMsg(NativeCodeToJsCode(DLP_SERVICE_ERROR_VALUE_INVALID)));
+        return DLP_SERVICE_ERROR_VALUE_INVALID;
+    }
+    return (*dlpFunc)(reinterpret_cast<void *>(plugin), &pluginId);
+#else
+    return DlpConnectionClient::GetInstance().RegisterPlugin(plugin, &pluginId);
+#endif
+}
+
 static napi_value RegisterPlugin(napi_env env, napi_callback_info cbInfo)
 {
     if (CheckOverseaNotSupported(env) || CheckDevice(env)) {
@@ -364,41 +399,18 @@ static napi_value RegisterPlugin(napi_env env, napi_callback_info cbInfo)
         DlpNapiThrow(env, ERR_JS_PARAMETER_ERROR);
         return nullptr;
     }
+    DlpNapiCallScope dfxScope("registerPlugin");
     uint64_t pluginId = 0;
     auto plugin = new (std::nothrow) NapiDlpConnectionPlugin(env, jsPlugin);
     if (plugin == nullptr) {
         DlpNapiThrow(env, DLP_SERVICE_ERROR_VALUE_INVALID);
         return nullptr;
     }
-    int32_t res = 0;
-#ifdef SUPPORT_DLP_CREDENTIAL
-    std::lock_guard<std::mutex> lock(g_lockDlpStatic);
-    if (DlpStaticHandle(env) == nullptr) {
-        delete plugin;
-        DlpNapiThrow(env, DLP_SERVICE_ERROR_VALUE_INVALID);
-        return nullptr;
-    }
-    void *func = dlsym(g_dlpStaticHandle, "Connection_Set");
-    if (func == nullptr) {
-        DLP_LOG_ERROR(LABEL, "get func is error.");
-        delete plugin;
-        DlpNapiThrow(env, DLP_SERVICE_ERROR_VALUE_INVALID);
-        return nullptr;
-    }
-    Connection_Set dlpFunc = reinterpret_cast<Connection_Set>(func);
-    if (dlpFunc == nullptr) {
-        DLP_LOG_ERROR(LABEL, "get dlpFunc is error.");
-        delete plugin;
-        DlpNapiThrow(env, DLP_SERVICE_ERROR_VALUE_INVALID);
-        return nullptr;
-    }
-    res = (*dlpFunc)(reinterpret_cast<void *>(plugin), &pluginId);
-#else
-    res = DlpConnectionClient::GetInstance().RegisterPlugin(plugin, &pluginId);
-#endif
+    int32_t res = DoRegisterPlugin(env, plugin, pluginId, dfxScope);
     if (res != 0) {
         DLP_LOG_ERROR(LABEL, "res is %{public}d.", res);
         delete plugin;
+        dfxScope.SetFault(res, GetJsErrMsg(NativeCodeToJsCode(res)));
         DlpNapiThrow(env, res);
     }
     napi_value result = CreateUint64(env, pluginId);
@@ -413,6 +425,7 @@ static napi_value UnregisterPlugin(napi_env env, napi_callback_info cbInfo)
     if (CheckDevice(env)) {
         return nullptr;
     }
+    DlpNapiCallScope dfxScope("unregisterPlugin");
     bool hasEnterprisePerm = AccessToken::AccessTokenKit::VerifyAccessToken(
         GetSelfTokenID(), PERMISSION_ENTERPRISE_ACCESS_DLP_FILE) == AccessToken::PERMISSION_GRANTED;
     bool hasAccessPerm = AccessToken::AccessTokenKit::VerifyAccessToken(
@@ -463,6 +476,7 @@ void GenerateDlpFileForEnterpriseExcute(napi_env env, void* data)
         return;
     }
 
+    NapiDfxCallScope dfxScope("generateDlpFileForEnterprise");
     asyncContext->errCode = EnterpriseSpaceDlpPermissionKit::GetInstance()->EncryptDlpFile(
         asyncContext->property, asyncContext->customProperty, asyncContext->plaintextFd, asyncContext->dlpFd);
 }
@@ -500,6 +514,7 @@ napi_value ProcessEnterpriseAccount(napi_env env, napi_callback_info cbInfo)
     }
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "ProcessEnterpriseAccount", NAPI_AUTO_LENGTH, &resource));
+    asyncContextPtr->funcName = "generateDlpFileForEnterprise";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, GenerateDlpFileForEnterpriseExcute,
         GenerateDlpFileForEnterpriseComplete, static_cast<void*>(asyncContextPtr.get()), &(asyncContextPtr->work)));
     NAPI_CALL(env, napi_queue_async_work_with_qos(env, asyncContextPtr->work, napi_qos_user_initiated));

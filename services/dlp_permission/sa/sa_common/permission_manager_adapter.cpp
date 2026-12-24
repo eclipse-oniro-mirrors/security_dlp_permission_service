@@ -194,10 +194,6 @@ bool PermissionManagerAdapter::CheckPermission(const std::string& permission)
         return true;
     }
 
-    HiSysEventWrite(HiviewDFX::HiSysEvent::Domain::DLP, "DLP_PERMISSION_REPORT",
-        HiviewDFX::HiSysEvent::EventType::SECURITY, "CODE", DLP_PERMISSION_VERIFY_ERROR,
-        "CALLER_TOKENID", callingToken);
-
     DLP_LOG_ERROR(LABEL, "Check permission %{public}s fail", permission.c_str());
     return false;
 }

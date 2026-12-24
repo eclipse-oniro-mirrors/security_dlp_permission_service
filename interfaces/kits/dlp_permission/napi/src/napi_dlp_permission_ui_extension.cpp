@@ -43,6 +43,29 @@ bool NapiDlpPermission::ParseStartDLPManagerParams(napi_env env, napi_callback_i
     return true;
 }
 
+// Parse the context parameter of the 2-param (UIAbilityContext) or 3-param (common.Context) overload.
+static bool ParseContextForStartDLPManager(napi_env env, size_t argc, const napi_value* argv,
+    const std::shared_ptr<UIExtensionRequestContext>& asyncContext)
+{
+    if (argc == PARAM_SIZE_THREE) {
+        // 3-param overload: context(common.Context), want, window
+        // context only needs basic object validation, UIContent comes from window
+        if (!ParseContextReq(env, argv[PARAM0], asyncContext->context)) {
+            DLP_LOG_ERROR(LABEL, "ParseContextReq failed");
+            DlpNapiThrow(env, ERR_JS_INVALID_PARAMETER, "get context failed");
+            return false;
+        }
+    } else {
+        // 2-param overload: context(common.UIAbilityContext), want
+        if (!ParseUIAbilityContextReq(env, argv[PARAM0], asyncContext->context)) {
+            DLP_LOG_ERROR(LABEL, "ParseUIAbilityContextReq failed");
+            DlpNapiThrow(env, ERR_JS_INVALID_PARAMETER, "get context failed");
+            return false;
+        }
+    }
+    return true;
+}
+
 napi_value NapiDlpPermission::StartDLPManagerForResult(napi_env env, napi_callback_info cbInfo)
 {
     if (CheckDevice(env)) {
@@ -60,21 +83,8 @@ napi_value NapiDlpPermission::StartDLPManagerForResult(napi_env env, napi_callba
     }
 
     auto asyncContext = std::make_shared<UIExtensionRequestContext>(env);
-    if (argc == PARAM_SIZE_THREE) {
-        // 3-param overload: context(common.Context), want, window
-        // context only needs basic object validation, UIContent comes from window
-        if (!ParseContextReq(env, argv[PARAM0], asyncContext->context)) {
-            DLP_LOG_ERROR(LABEL, "ParseContextReq failed");
-            DlpNapiThrow(env, ERR_JS_INVALID_PARAMETER, "get context failed");
-            return nullptr;
-        }
-    } else {
-        // 2-param overload: context(common.UIAbilityContext), want
-        if (!ParseUIAbilityContextReq(env, argv[PARAM0], asyncContext->context)) {
-            DLP_LOG_ERROR(LABEL, "ParseUIAbilityContextReq failed");
-            DlpNapiThrow(env, ERR_JS_INVALID_PARAMETER, "get context failed");
-            return nullptr;
-        }
+    if (!ParseContextForStartDLPManager(env, argc, argv, asyncContext)) {
+        return nullptr;
     }
     if (!ParseWantReq(env, argv[PARAM1], asyncContext->requestWant)) {
         DLP_LOG_ERROR(LABEL, "ParseWantReq failed");
@@ -88,11 +98,14 @@ napi_value NapiDlpPermission::StartDLPManagerForResult(napi_env env, napi_callba
             DlpNapiThrow(env, ERR_JS_INVALID_PARAMETER, "get window failed");
             return nullptr;
         }
-        NAPI_CALL(env, napi_create_promise(env, &asyncContext->deferred, &result));
+    }
+    // All parameters are valid, tag the context for DFX reporting
+    asyncContext->funcName = "startDLPManagerForResult";
+    NAPI_CALL(env, napi_create_promise(env, &asyncContext->deferred, &result));
+    if (argc == PARAM_SIZE_THREE) {
         StartUIExtensionAbilityWithWindow(asyncContext);
     } else {
         // 2-param overload: context(common.UIAbilityContext), want
-        NAPI_CALL(env, napi_create_promise(env, &asyncContext->deferred, &result));
         StartUIExtensionAbility(asyncContext);
     }
     DLP_LOG_DEBUG(LABEL, "end StartDLPManagerForResult");

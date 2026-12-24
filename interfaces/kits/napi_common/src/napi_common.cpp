@@ -18,6 +18,7 @@
 #include <unistd.h>
 #include "dlp_file_kits.h"
 #include "dlp_file_manager.h"
+#include "dlp_napi_reporter.h"
 #include "dlp_permission.h"
 #include "dlp_permission_log.h"
 #include "napi_error_msg.h"
@@ -400,6 +401,19 @@ void ThrowParamError(const napi_env env, const std::string& param, const std::st
     DlpNapiThrow(env, ERR_JS_PARAMETER_ERROR, msg);
 }
 
+// Report INTERFACE_FAULT for a napi interface whose async context is being destroyed.
+// funcName is set by each interface entry after params parsing, empty means no reporting.
+static void ReportDfxOnContextDestruct(const std::string& funcName, int32_t errCode)
+{
+    if (funcName.empty()) {
+        return;
+    }
+    if (errCode != DLP_OK) {
+        int32_t jsErrCode = NativeCodeToJsCode(errCode);
+        DlpNapiReporter::GetInstance().ReportInterfaceFault(funcName, errCode, GetJsErrMsg(jsErrCode));
+    }
+}
+
 CommonAsyncContext::CommonAsyncContext(napi_env napiEnv)
 {
     env = napiEnv;
@@ -417,6 +431,7 @@ CommonAsyncContext::~CommonAsyncContext()
         napi_delete_async_work(env, work);
         work = nullptr;
     }
+    ReportDfxOnContextDestruct(funcName, errCode);
 }
 
 napi_value CreateEnumDLPFileAccess(napi_env env)

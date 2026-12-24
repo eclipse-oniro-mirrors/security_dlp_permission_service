@@ -46,9 +46,101 @@ using namespace OHOS::Security::DlpConnection;
 namespace {
 static constexpr OHOS::HiviewDFX::HiLogLabel LABEL = {LOG_CORE, SECURITY_DOMAIN_DLP_PERMISSION, "DlpPermissionNapi"};
 const std::string PERMISSION_ACCESS_DLP_FILE = "ohos.permission.ACCESS_DLP_FILE";
+
+// Core business calls of the async bindings below, taking the parsed async context.
+
+void ExecuteAddDlpLinkFile(DlpLinkFileAsyncContext& asyncContext)
+{
+    DlpLinkManager* manager = DlpFuseHelper::GetDlpLinkManagerInstance();
+    if (!manager) {
+        DLP_LOG_ERROR(LABEL, "Get instance failed.");
+        asyncContext.errCode = DLP_FUSE_ERROR_DLP_FILE_NULL;
+        return;
+    }
+    asyncContext.errCode = manager->AddDlpLinkFile(asyncContext.dlpFileNative, asyncContext.linkFileName);
+}
+
+void ExecuteStopDlpLinkFile(DlpLinkFileAsyncContext& asyncContext)
+{
+    DlpLinkManager* manager = DlpFuseHelper::GetDlpLinkManagerInstance();
+    if (!manager) {
+        DLP_LOG_ERROR(LABEL, "Get instance failed.");
+        asyncContext.errCode = DLP_FUSE_ERROR_DLP_FILE_NULL;
+        return;
+    }
+    asyncContext.errCode = manager->StopDlpLinkFile(asyncContext.dlpFileNative);
+}
+
+void ExecuteRestartDlpLinkFile(DlpLinkFileAsyncContext& asyncContext)
+{
+    DlpLinkManager* manager = DlpFuseHelper::GetDlpLinkManagerInstance();
+    if (!manager) {
+        DLP_LOG_ERROR(LABEL, "Get instance failed.");
+        asyncContext.errCode = DLP_FUSE_ERROR_DLP_FILE_NULL;
+        return;
+    }
+    asyncContext.errCode = manager->RestartDlpLinkFile(asyncContext.dlpFileNative);
+}
+
+void ExecuteReplaceDlpLinkFile(DlpLinkFileAsyncContext& asyncContext)
+{
+    DlpLinkManager* manager = DlpFuseHelper::GetDlpLinkManagerInstance();
+    if (!manager) {
+        DLP_LOG_ERROR(LABEL, "Get instance failed.");
+        asyncContext.errCode = DLP_FUSE_ERROR_DLP_FILE_NULL;
+        return;
+    }
+    asyncContext.errCode = manager->ReplaceDlpLinkFile(asyncContext.dlpFileNative, asyncContext.linkFileName);
+}
+
+void ExecuteDeleteDlpLinkFile(DlpLinkFileAsyncContext& asyncContext)
+{
+    DlpLinkManager* manager = DlpFuseHelper::GetDlpLinkManagerInstance();
+    if (!manager) {
+        DLP_LOG_ERROR(LABEL, "Get instance failed.");
+        asyncContext.errCode = DLP_FUSE_ERROR_DLP_FILE_NULL;
+        return;
+    }
+    asyncContext.errCode = manager->DeleteDlpLinkFile(asyncContext.dlpFileNative);
+}
+
+void ExecuteRecoverDlpFile(RecoverDlpFileAsyncContext& asyncContext)
+{
+    asyncContext.errCode = DlpFileManager::GetInstance().RecoverDlpFile(
+        asyncContext.dlpFileNative, asyncContext.plaintextFd);
+}
+
+void ExecuteCloseDlpFile(CloseDlpFileAsyncContext& asyncContext)
+{
+    asyncContext.errCode = DlpFileManager::GetInstance().CloseDlpFile(asyncContext.dlpFileNative);
+}
 }  // namespace
 
-napi_value NapiDlpPermission::AddDlpLinkFile(napi_env env, napi_callback_info cbInfo)
+template<typename ContextT>
+void NapiDlpPermission::AsyncWorkComplete(napi_env env, napi_status status, void* data)
+{
+    DLP_LOG_DEBUG(LABEL, "napi_create_async_work complete");
+    auto asyncContext = reinterpret_cast<ContextT*>(data);
+    if (asyncContext == nullptr) {
+        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
+        return;
+    }
+    std::unique_ptr<ContextT> asyncContextPtr { asyncContext };
+    napi_value resJs = nullptr;
+    if (napi_get_undefined(env, &resJs) != napi_ok) {
+        DLP_LOG_ERROR(LABEL, "napi_get_undefined failed");
+        asyncContext->errCode = DLP_NAPI_ERROR_NATIVE_BINDING_FAIL;
+    }
+    ProcessCallbackOrPromise(env, asyncContext, resJs);
+}
+
+// Common skeleton of the async bindings below: runs the device, system app and optional permission
+// checks, parses parameters, then creates and queues the async work. Only the core business call
+// differs between the bindings, it is passed in as the Execute template parameter.
+template<typename ContextT, void (*Execute)(ContextT&)>
+napi_value NapiDlpPermission::StartAsyncWork(napi_env env, napi_callback_info cbInfo, bool checkPermission,
+    const char* resourceName, const char* funcName,
+    bool (*getParams)(const napi_env, const napi_callback_info, ContextT&))
 {
     if (CheckDevice(env)) {
         return nullptr;
@@ -56,18 +148,18 @@ napi_value NapiDlpPermission::AddDlpLinkFile(napi_env env, napi_callback_info cb
     if (!IsSystemApp(env)) {
         return nullptr;
     }
-    if (!CheckPermission(env, PERMISSION_ACCESS_DLP_FILE)) {
+    if (checkPermission && !CheckPermission(env, PERMISSION_ACCESS_DLP_FILE)) {
         return nullptr;
     }
-    auto* asyncContext = new (std::nothrow) DlpLinkFileAsyncContext(env);
+    auto* asyncContext = new (std::nothrow) ContextT(env);
     if (asyncContext == nullptr) {
         DLP_LOG_ERROR(LABEL, "insufficient memory for asyncContext!");
         DlpNapiThrow(env, ERR_JS_SYSTEM_SERVICE_EXCEPTION, "The system ability works abnormally.");
         return nullptr;
     }
-    std::unique_ptr<DlpLinkFileAsyncContext> asyncContextPtr { asyncContext };
+    std::unique_ptr<ContextT> asyncContextPtr { asyncContext };
 
-    if (!GetDlpLinkFileParams(env, cbInfo, *asyncContext)) {
+    if (!getParams(env, cbInfo, *asyncContext)) {
         return nullptr;
     }
 
@@ -81,484 +173,64 @@ napi_value NapiDlpPermission::AddDlpLinkFile(napi_env env, napi_callback_info cb
     }
 
     napi_value resource = nullptr;
-    NAPI_CALL(env, napi_create_string_utf8(env, "AddDlpLinkFile", NAPI_AUTO_LENGTH, &resource));
-    NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, AddDlpLinkFileExcute, AddDlpLinkFileComplete,
+    NAPI_CALL(env, napi_create_string_utf8(env, resourceName, NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = funcName;
+    auto execute = [](napi_env env, void* data) {
+        DLP_LOG_DEBUG(LABEL, "napi_create_async_work running");
+        auto asyncContext = reinterpret_cast<ContextT*>(data);
+        if (asyncContext == nullptr) {
+            DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
+            return;
+        }
+        Execute(*asyncContext);
+    };
+    NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, execute, AsyncWorkComplete<ContextT>,
         static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
     asyncContextPtr.release();
     return result;
 }
 
-void NapiDlpPermission::AddDlpLinkFileExcute(napi_env env, void* data)
+napi_value NapiDlpPermission::AddDlpLinkFile(napi_env env, napi_callback_info cbInfo)
 {
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work running");
-    auto asyncContext = reinterpret_cast<DlpLinkFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    DlpLinkManager* manager = DlpFuseHelper::GetDlpLinkManagerInstance();
-    if (!manager) {
-        DLP_LOG_ERROR(LABEL, "Get instance failed.");
-        asyncContext->errCode = DLP_FUSE_ERROR_DLP_FILE_NULL;
-        return;
-    }
-    asyncContext->errCode = manager->AddDlpLinkFile(asyncContext->dlpFileNative, asyncContext->linkFileName);
-}
-
-void NapiDlpPermission::AddDlpLinkFileComplete(napi_env env, napi_status status, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work complete");
-    auto asyncContext = reinterpret_cast<DlpLinkFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    std::unique_ptr<DlpLinkFileAsyncContext> asyncContextPtr { asyncContext };
-    napi_value resJs = nullptr;
-    if (napi_get_undefined(env, &resJs) != napi_ok) {
-        DLP_LOG_ERROR(LABEL, "napi_get_undefined failed");
-        asyncContext->errCode = DLP_NAPI_ERROR_NATIVE_BINDING_FAIL;
-    }
-    ProcessCallbackOrPromise(env, asyncContext, resJs);
+    return StartAsyncWork<DlpLinkFileAsyncContext, ExecuteAddDlpLinkFile>(env, cbInfo, true,
+        "AddDlpLinkFile", "addDLPLinkFile", GetDlpLinkFileParams);
 }
 
 napi_value NapiDlpPermission::StopDlpLinkFile(napi_env env, napi_callback_info cbInfo)
 {
-    if (CheckDevice(env)) {
-        return nullptr;
-    }
-    if (!IsSystemApp(env)) {
-        return nullptr;
-    }
-    if (!CheckPermission(env, PERMISSION_ACCESS_DLP_FILE)) {
-        return nullptr;
-    }
-    auto* asyncContext = new (std::nothrow) DlpLinkFileAsyncContext(env);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "insufficient memory for asyncContext!");
-        DlpNapiThrow(env, ERR_JS_SYSTEM_SERVICE_EXCEPTION, "The system ability works abnormally.");
-        return nullptr;
-    }
-    std::unique_ptr<DlpLinkFileAsyncContext> asyncContextPtr { asyncContext };
-
-    if (!GetLinkFileStatusParams(env, cbInfo, *asyncContext)) {
-        return nullptr;
-    }
-
-    napi_value result = nullptr;
-    if (asyncContext->callbackRef == nullptr) {
-        DLP_LOG_DEBUG(LABEL, "Create promise");
-        NAPI_CALL(env, napi_create_promise(env, &asyncContext->deferred, &result));
-    } else {
-        DLP_LOG_DEBUG(LABEL, "Undefined the result parameter");
-        NAPI_CALL(env, napi_get_undefined(env, &result));
-    }
-
-    napi_value resource = nullptr;
-    NAPI_CALL(env, napi_create_string_utf8(env, "StopDlpLinkFile", NAPI_AUTO_LENGTH, &resource));
-    NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, StopDlpLinkFileExcute, StopDlpLinkFileComplete,
-        static_cast<void*>(asyncContext), &(asyncContext->work)));
-    NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
-    asyncContextPtr.release();
-    return result;
-}
-
-void NapiDlpPermission::StopDlpLinkFileExcute(napi_env env, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work running");
-    auto asyncContext = reinterpret_cast<DlpLinkFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    DlpLinkManager* manager = DlpFuseHelper::GetDlpLinkManagerInstance();
-    if (!manager) {
-        DLP_LOG_ERROR(LABEL, "Get instance failed.");
-        asyncContext->errCode = DLP_FUSE_ERROR_DLP_FILE_NULL;
-        return;
-    }
-    asyncContext->errCode = manager->StopDlpLinkFile(asyncContext->dlpFileNative);
-}
-
-void NapiDlpPermission::StopDlpLinkFileComplete(napi_env env, napi_status status, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work complete");
-    auto asyncContext = reinterpret_cast<DlpLinkFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    std::unique_ptr<DlpLinkFileAsyncContext> asyncContextPtr { asyncContext };
-    napi_value resJs = nullptr;
-    if (napi_get_undefined(env, &resJs) != napi_ok) {
-        DLP_LOG_ERROR(LABEL, "napi_get_undefined failed");
-        asyncContext->errCode = DLP_NAPI_ERROR_NATIVE_BINDING_FAIL;
-    }
-    ProcessCallbackOrPromise(env, asyncContext, resJs);
+    return StartAsyncWork<DlpLinkFileAsyncContext, ExecuteStopDlpLinkFile>(env, cbInfo, true,
+        "StopDlpLinkFile", "stopFuseLink", GetLinkFileStatusParams);
 }
 
 napi_value NapiDlpPermission::RestartDlpLinkFile(napi_env env, napi_callback_info cbInfo)
 {
-    if (CheckDevice(env)) {
-        return nullptr;
-    }
-    if (!IsSystemApp(env)) {
-        return nullptr;
-    }
-    if (!CheckPermission(env, PERMISSION_ACCESS_DLP_FILE)) {
-        return nullptr;
-    }
-    auto* asyncContext = new (std::nothrow) DlpLinkFileAsyncContext(env);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "insufficient memory for asyncContext!");
-        DlpNapiThrow(env, ERR_JS_SYSTEM_SERVICE_EXCEPTION, "The system ability works abnormally.");
-        return nullptr;
-    }
-    std::unique_ptr<DlpLinkFileAsyncContext> asyncContextPtr { asyncContext };
-
-    if (!GetLinkFileStatusParams(env, cbInfo, *asyncContext)) {
-        return nullptr;
-    }
-
-    napi_value result = nullptr;
-    if (asyncContext->callbackRef == nullptr) {
-        DLP_LOG_DEBUG(LABEL, "Create promise");
-        NAPI_CALL(env, napi_create_promise(env, &asyncContext->deferred, &result));
-    } else {
-        DLP_LOG_DEBUG(LABEL, "Undefined the result parameter");
-        NAPI_CALL(env, napi_get_undefined(env, &result));
-    }
-
-    napi_value resource = nullptr;
-    NAPI_CALL(env, napi_create_string_utf8(env, "RestartDlpLinkFile", NAPI_AUTO_LENGTH, &resource));
-    NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, RestartDlpLinkFileExcute, RestartDlpLinkFileComplete,
-        static_cast<void*>(asyncContext), &(asyncContext->work)));
-    NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
-    asyncContextPtr.release();
-    return result;
-}
-
-void NapiDlpPermission::RestartDlpLinkFileExcute(napi_env env, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work running");
-    auto asyncContext = reinterpret_cast<DlpLinkFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    DlpLinkManager* manager = DlpFuseHelper::GetDlpLinkManagerInstance();
-    if (!manager) {
-        DLP_LOG_ERROR(LABEL, "Get instance failed.");
-        asyncContext->errCode = DLP_FUSE_ERROR_DLP_FILE_NULL;
-        return;
-    }
-    asyncContext->errCode = manager->RestartDlpLinkFile(asyncContext->dlpFileNative);
-}
-
-void NapiDlpPermission::RestartDlpLinkFileComplete(napi_env env, napi_status status, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work complete");
-    auto asyncContext = reinterpret_cast<DlpLinkFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    std::unique_ptr<DlpLinkFileAsyncContext> asyncContextPtr { asyncContext };
-    napi_value resJs = nullptr;
-    if (napi_get_undefined(env, &resJs) != napi_ok) {
-        DLP_LOG_ERROR(LABEL, "napi_get_undefined failed");
-        asyncContext->errCode = DLP_NAPI_ERROR_NATIVE_BINDING_FAIL;
-    }
-    ProcessCallbackOrPromise(env, asyncContext, resJs);
+    return StartAsyncWork<DlpLinkFileAsyncContext, ExecuteRestartDlpLinkFile>(env, cbInfo, true,
+        "RestartDlpLinkFile", "resumeFuseLink", GetLinkFileStatusParams);
 }
 
 napi_value NapiDlpPermission::ReplaceDlpLinkFile(napi_env env, napi_callback_info cbInfo)
 {
-    if (CheckDevice(env)) {
-        return nullptr;
-    }
-    if (!IsSystemApp(env)) {
-        return nullptr;
-    }
-    if (!CheckPermission(env, PERMISSION_ACCESS_DLP_FILE)) {
-        return nullptr;
-    }
-    auto* asyncContext = new (std::nothrow) DlpLinkFileAsyncContext(env);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "insufficient memory for asyncContext!");
-        DlpNapiThrow(env, ERR_JS_SYSTEM_SERVICE_EXCEPTION, "The system ability works abnormally.");
-        return nullptr;
-    }
-    std::unique_ptr<DlpLinkFileAsyncContext> asyncContextPtr { asyncContext };
-
-    if (!GetDlpLinkFileParams(env, cbInfo, *asyncContext)) {
-        return nullptr;
-    }
-
-    napi_value result = nullptr;
-    if (asyncContext->callbackRef == nullptr) {
-        DLP_LOG_DEBUG(LABEL, "Create promise");
-        NAPI_CALL(env, napi_create_promise(env, &asyncContext->deferred, &result));
-    } else {
-        DLP_LOG_DEBUG(LABEL, "Undefined the result parameter");
-        NAPI_CALL(env, napi_get_undefined(env, &result));
-    }
-
-    napi_value resource = nullptr;
-    NAPI_CALL(env, napi_create_string_utf8(env, "ReplaceDlpLinkFile", NAPI_AUTO_LENGTH, &resource));
-    NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, ReplaceDlpLinkFileExcute, ReplaceDlpLinkFileComplete,
-        static_cast<void*>(asyncContext), &(asyncContext->work)));
-    NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
-    asyncContextPtr.release();
-    return result;
-}
-
-void NapiDlpPermission::ReplaceDlpLinkFileExcute(napi_env env, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work running");
-    auto asyncContext = reinterpret_cast<DlpLinkFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    DlpLinkManager* manager = DlpFuseHelper::GetDlpLinkManagerInstance();
-    if (!manager) {
-        DLP_LOG_ERROR(LABEL, "Get instance failed.");
-        asyncContext->errCode = DLP_FUSE_ERROR_DLP_FILE_NULL;
-        return;
-    }
-    asyncContext->errCode = manager->ReplaceDlpLinkFile(asyncContext->dlpFileNative, asyncContext->linkFileName);
-}
-
-void NapiDlpPermission::ReplaceDlpLinkFileComplete(napi_env env, napi_status status, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work complete");
-    auto asyncContext = reinterpret_cast<DlpLinkFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    std::unique_ptr<DlpLinkFileAsyncContext> asyncContextPtr { asyncContext };
-    napi_value resJs = nullptr;
-    if (napi_get_undefined(env, &resJs) != napi_ok) {
-        DLP_LOG_ERROR(LABEL, "napi_get_undefined failed");
-        asyncContext->errCode = DLP_NAPI_ERROR_NATIVE_BINDING_FAIL;
-    }
-    ProcessCallbackOrPromise(env, asyncContext, resJs);
+    return StartAsyncWork<DlpLinkFileAsyncContext, ExecuteReplaceDlpLinkFile>(env, cbInfo, true,
+        "ReplaceDlpLinkFile", "replaceDLPLinkFile", GetDlpLinkFileParams);
 }
 
 napi_value NapiDlpPermission::DeleteDlpLinkFile(napi_env env, napi_callback_info cbInfo)
 {
-    if (CheckDevice(env)) {
-        return nullptr;
-    }
-    if (!IsSystemApp(env)) {
-        return nullptr;
-    }
-    if (!CheckPermission(env, PERMISSION_ACCESS_DLP_FILE)) {
-        return nullptr;
-    }
-    auto* asyncContext = new (std::nothrow) DlpLinkFileAsyncContext(env);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "insufficient memory for asyncContext!");
-        DlpNapiThrow(env, ERR_JS_SYSTEM_SERVICE_EXCEPTION, "The system ability works abnormally.");
-        return nullptr;
-    }
-    std::unique_ptr<DlpLinkFileAsyncContext> asyncContextPtr { asyncContext };
-
-    if (!GetDlpLinkFileParams(env, cbInfo, *asyncContext)) {
-        return nullptr;
-    }
-
-    napi_value result = nullptr;
-    if (asyncContext->callbackRef == nullptr) {
-        DLP_LOG_DEBUG(LABEL, "Create promise");
-        NAPI_CALL(env, napi_create_promise(env, &asyncContext->deferred, &result));
-    } else {
-        DLP_LOG_DEBUG(LABEL, "Undefined the result parameter");
-        NAPI_CALL(env, napi_get_undefined(env, &result));
-    }
-
-    napi_value resource = nullptr;
-    NAPI_CALL(env, napi_create_string_utf8(env, "DeleteDlpLinkFile", NAPI_AUTO_LENGTH, &resource));
-    NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, DeleteDlpLinkFileExcute, DeleteDlpLinkFileComplete,
-        static_cast<void*>(asyncContext), &(asyncContext->work)));
-    NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
-    asyncContextPtr.release();
-    return result;
-}
-
-void NapiDlpPermission::DeleteDlpLinkFileExcute(napi_env env, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work running");
-    auto asyncContext = reinterpret_cast<DlpLinkFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    DlpLinkManager* manager = DlpFuseHelper::GetDlpLinkManagerInstance();
-    if (!manager) {
-        DLP_LOG_ERROR(LABEL, "Get instance failed.");
-        asyncContext->errCode = DLP_FUSE_ERROR_DLP_FILE_NULL;
-        return;
-    }
-    asyncContext->errCode = manager->DeleteDlpLinkFile(asyncContext->dlpFileNative);
-}
-
-void NapiDlpPermission::DeleteDlpLinkFileComplete(napi_env env, napi_status status, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work complete");
-    auto asyncContext = reinterpret_cast<DlpLinkFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    std::unique_ptr<DlpLinkFileAsyncContext> asyncContextPtr { asyncContext };
-    napi_value resJs = nullptr;
-    if (napi_get_undefined(env, &resJs) != napi_ok) {
-        DLP_LOG_ERROR(LABEL, "napi_get_undefined failed");
-        asyncContext->errCode = DLP_NAPI_ERROR_NATIVE_BINDING_FAIL;
-    }
-    ProcessCallbackOrPromise(env, asyncContext, resJs);
+    return StartAsyncWork<DlpLinkFileAsyncContext, ExecuteDeleteDlpLinkFile>(env, cbInfo, true,
+        "DeleteDlpLinkFile", "deleteDLPLinkFile", GetDlpLinkFileParams);
 }
 
 napi_value NapiDlpPermission::RecoverDlpFile(napi_env env, napi_callback_info cbInfo)
 {
-    if (CheckDevice(env)) {
-        return nullptr;
-    }
-    if (!IsSystemApp(env)) {
-        return nullptr;
-    }
-    if (!CheckPermission(env, PERMISSION_ACCESS_DLP_FILE)) {
-        return nullptr;
-    }
-    auto* asyncContext = new (std::nothrow) RecoverDlpFileAsyncContext(env);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "insufficient memory for asyncContext!");
-        DlpNapiThrow(env, ERR_JS_SYSTEM_SERVICE_EXCEPTION, "The system ability works abnormally.");
-        return nullptr;
-    }
-    std::unique_ptr<RecoverDlpFileAsyncContext> asyncContextPtr { asyncContext };
-
-    if (!GetRecoverDlpFileParams(env, cbInfo, *asyncContext)) {
-        return nullptr;
-    }
-
-    napi_value result = nullptr;
-    if (asyncContext->callbackRef == nullptr) {
-        DLP_LOG_DEBUG(LABEL, "Create promise");
-        NAPI_CALL(env, napi_create_promise(env, &asyncContext->deferred, &result));
-    } else {
-        DLP_LOG_DEBUG(LABEL, "Undefined the result parameter");
-        NAPI_CALL(env, napi_get_undefined(env, &result));
-    }
-
-    napi_value resource = nullptr;
-    NAPI_CALL(env, napi_create_string_utf8(env, "RecoverDlpFile", NAPI_AUTO_LENGTH, &resource));
-    NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, RecoverDlpFileExcute, RecoverDlpFileComplete,
-        static_cast<void*>(asyncContext), &(asyncContext->work)));
-    NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
-    asyncContextPtr.release();
-    return result;
-}
-
-void NapiDlpPermission::RecoverDlpFileExcute(napi_env env, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work running");
-    auto asyncContext = reinterpret_cast<RecoverDlpFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-
-    asyncContext->errCode =
-        DlpFileManager::GetInstance().RecoverDlpFile(asyncContext->dlpFileNative, asyncContext->plaintextFd);
-}
-
-void NapiDlpPermission::RecoverDlpFileComplete(napi_env env, napi_status status, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work complete");
-    auto asyncContext = reinterpret_cast<RecoverDlpFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    std::unique_ptr<RecoverDlpFileAsyncContext> asyncContextPtr { asyncContext };
-    napi_value resJs = nullptr;
-    if (napi_get_undefined(env, &resJs) != napi_ok) {
-        DLP_LOG_ERROR(LABEL, "napi_get_undefined failed");
-        asyncContext->errCode = DLP_NAPI_ERROR_NATIVE_BINDING_FAIL;
-    }
-    ProcessCallbackOrPromise(env, asyncContext, resJs);
+    return StartAsyncWork<RecoverDlpFileAsyncContext, ExecuteRecoverDlpFile>(env, cbInfo, true,
+        "RecoverDlpFile", "recoverDLPFile", GetRecoverDlpFileParams);
 }
 
 napi_value NapiDlpPermission::CloseDlpFile(napi_env env, napi_callback_info cbInfo)
 {
-    if (CheckDevice(env)) {
-        return nullptr;
-    }
-    if (!IsSystemApp(env)) {
-        return nullptr;
-    }
-    auto* asyncContext = new (std::nothrow) CloseDlpFileAsyncContext(env);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "insufficient memory for asyncContext!");
-        DlpNapiThrow(env, ERR_JS_SYSTEM_SERVICE_EXCEPTION, "The system ability works abnormally.");
-        return nullptr;
-    }
-    std::unique_ptr<CloseDlpFileAsyncContext> asyncContextPtr { asyncContext };
-
-    if (!GetCloseDlpFileParams(env, cbInfo, *asyncContext)) {
-        return nullptr;
-    }
-
-    napi_value result = nullptr;
-    if (asyncContext->callbackRef == nullptr) {
-        DLP_LOG_DEBUG(LABEL, "Create promise");
-        NAPI_CALL(env, napi_create_promise(env, &asyncContext->deferred, &result));
-    } else {
-        DLP_LOG_DEBUG(LABEL, "Undefined the result parameter");
-        NAPI_CALL(env, napi_get_undefined(env, &result));
-    }
-
-    napi_value resource = nullptr;
-    NAPI_CALL(env, napi_create_string_utf8(env, "CloseDlpFile", NAPI_AUTO_LENGTH, &resource));
-    NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, CloseDlpFileExcute, CloseDlpFileComplete,
-        static_cast<void*>(asyncContext), &(asyncContext->work)));
-    NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
-    asyncContextPtr.release();
-    return result;
-}
-
-void NapiDlpPermission::CloseDlpFileExcute(napi_env env, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work running");
-    auto asyncContext = reinterpret_cast<CloseDlpFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-
-    asyncContext->errCode = DlpFileManager::GetInstance().CloseDlpFile(asyncContext->dlpFileNative);
-}
-
-void NapiDlpPermission::CloseDlpFileComplete(napi_env env, napi_status status, void* data)
-{
-    DLP_LOG_DEBUG(LABEL, "napi_create_async_work complete");
-    auto asyncContext = reinterpret_cast<CloseDlpFileAsyncContext*>(data);
-    if (asyncContext == nullptr) {
-        DLP_LOG_ERROR(LABEL, "asyncContext is nullptr");
-        return;
-    }
-    std::unique_ptr<CloseDlpFileAsyncContext> asyncContextPtr { asyncContext };
-    napi_value resJs = nullptr;
-    if (napi_get_undefined(env, &resJs) != napi_ok) {
-        DLP_LOG_ERROR(LABEL, "napi_get_undefined failed");
-        asyncContext->errCode = DLP_NAPI_ERROR_NATIVE_BINDING_FAIL;
-    }
-    ProcessCallbackOrPromise(env, asyncContext, resJs);
+    return StartAsyncWork<CloseDlpFileAsyncContext, ExecuteCloseDlpFile>(env, cbInfo, false,
+        "CloseDlpFile", "closeDLPFile", GetCloseDlpFileParams);
 }
 
 }  // namespace DlpPermission
