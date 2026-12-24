@@ -15,6 +15,7 @@
 
 #include "dlp_permission_kit_test.h"
 #include <chrono>
+#include <cinttypes>
 #include <openssl/rand.h>
 #include <thread>
 #include <unistd.h>
