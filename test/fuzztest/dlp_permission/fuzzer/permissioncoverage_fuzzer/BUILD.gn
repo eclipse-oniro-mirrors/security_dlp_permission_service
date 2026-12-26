@@ -1,4 +1,4 @@
-# Copyright (c) 2023 Huawei Device Co., Ltd.
+# Copyright (c) 2023-2026 Huawei Device Co., Ltd.
 # Licensed under the Apache License, Version 2.0 (the "License");
 # you may not use this file except in compliance with the License.
 # You may obtain a copy of the License at
@@ -83,6 +83,7 @@ ohos_fuzztest("PermissionCoverageFuzzTest") {
     "${dlp_root_dir}/services/dlp_permission/sa/sa_common/permission_manager_adapter.cpp",
     "${dlp_root_dir}/services/dlp_permission/sa/sa_common/dlp_common_func.cpp",
     "${dlp_root_dir}/services/dlp_permission/sa/sa_common/dlp_feature_info.cpp",
+    "${dlp_root_dir}/services/dlp_permission/sa/sa_common/dlp_service_reporter.cpp",
     "${dlp_root_dir}/services/dlp_permission/sa/sa_common/account_event_subscriber.cpp",
     "${dlp_root_dir}/services/dlp_permission/sa/sa_common/account_status_listener.cpp",
     "${dlp_root_dir}/services/dlp_permission/sa/sa_main/dlp_credential.cpp",

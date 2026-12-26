@@ -88,6 +88,10 @@ public:
     int32_t QueryOpenedEnterpriseDlpFiles(const std::string& label, std::vector<std::string>& resultUris);
     int32_t CloseOpenedEnterpriseDlpFiles(const std::string& label);
     int32_t SetEnterpriseInfos(const EnterpriseInfo& enterpriseInfo);
+    // Record one invocation of an interface executed locally in the caller process, the statistic
+    // is aggregated and reported by the dlp_permission_service process. Best effort: the service
+    // is never loaded for a statistic, the record is dropped when it is not running.
+    int32_t ReportInterfaceCall(const std::string& funcName, int32_t elapsedMs);
 private:
     DlpPermissionClient();
     virtual ~DlpPermissionClient();

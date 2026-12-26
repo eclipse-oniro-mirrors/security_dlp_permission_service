@@ -27,6 +27,8 @@
 #include "parcel.h"
 #include "sandbox_json_manager.h"
 #include "visit_record_json_manager.h"
+#include "dlp_permission_service.h"
+#include "dlp_service_reporter.h"
 
 using namespace testing::ext;
 using namespace OHOS;
@@ -35,6 +37,7 @@ using namespace std;
 
 namespace {
 static const uint32_t MAX_CERT_SIZE = 1024 * 1024 * 40 * 2;
+static constexpr int32_t SA_ID_DLP_PERMISSION_SERVICE = 3521;
 }
 
 class DlpSecurityFixTest : public testing::Test {
@@ -307,4 +310,39 @@ HWTEST_F(DlpSecurityFixTest, VisitRecordJsonManager_ToStringEmpty, TestSize.Leve
     VisitRecordJsonManager manager;
     std::string result = manager.ToString();
     EXPECT_EQ(result, "");
+}
+
+// ==================== DlpPermissionService::ReportInterfaceCall ====================
+
+HWTEST_F(DlpSecurityFixTest, ReportInterfaceCall_ValidFunc, TestSize.Level1)
+{
+    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
+    ASSERT_NE(service, nullptr);
+    int32_t ret = service->ReportInterfaceCall("generateDlpFileForEnterprise", 100);
+    EXPECT_EQ(ret, DLP_OK);
+}
+
+HWTEST_F(DlpSecurityFixTest, ReportInterfaceCall_NonReportedFunc, TestSize.Level1)
+{
+    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
+    ASSERT_NE(service, nullptr);
+    // Non-whitelisted function is dropped by the reporter, but the service method still returns DLP_OK
+    int32_t ret = service->ReportInterfaceCall("unknownFunction", 100);
+    EXPECT_EQ(ret, DLP_OK);
+}
+
+HWTEST_F(DlpSecurityFixTest, ReportInterfaceCall_EmptyFunc, TestSize.Level1)
+{
+    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
+    ASSERT_NE(service, nullptr);
+    int32_t ret = service->ReportInterfaceCall("", 100);
+    EXPECT_EQ(ret, DLP_OK);
+}
+
+HWTEST_F(DlpSecurityFixTest, ReportInterfaceCall_NegativeTime, TestSize.Level1)
+{
+    auto service = std::make_shared<DlpPermissionService>(SA_ID_DLP_PERMISSION_SERVICE, true);
+    ASSERT_NE(service, nullptr);
+    int32_t ret = service->ReportInterfaceCall("decryptDlpFile", -50);
+    EXPECT_EQ(ret, DLP_OK);
 }

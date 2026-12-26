@@ -249,6 +249,7 @@ napi_value NapiIdentifySensitiveContent::ScanFile(napi_env env, napi_callback_in
         DIANapiThrow(env, ERR_DIA_JS_PARAMETER_ERROR, GetDIAJsErrMsg(ERR_DIA_JS_PARAMETER_ERROR));
         return NapiGetNull(env);
     }
+    asyncContextPtr->funcName = "scanFile";
     NAPI_CALL(env, napi_create_promise(env, &asyncContext->deferred, &result));
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "ScanFile", NAPI_AUTO_LENGTH, &resource));

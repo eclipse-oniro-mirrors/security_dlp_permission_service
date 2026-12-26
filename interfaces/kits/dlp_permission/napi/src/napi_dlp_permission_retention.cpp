@@ -75,6 +75,7 @@ napi_value NapiDlpPermission::SetRetentionState(napi_env env, napi_callback_info
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "SetRetentionState", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "setRetentionState";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, SetRetentionStateExcute, SetRetentionStateComplete,
         static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
@@ -132,6 +133,7 @@ napi_value NapiDlpPermission::CancelRetentionState(napi_env env, napi_callback_i
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "CancelRetentionState", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "cancelRetentionState";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, CancelRetentionStateExcute,
         CancelRetentionStateComplete, static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
@@ -190,6 +192,7 @@ napi_value NapiDlpPermission::GetRetentionSandboxList(napi_env env, napi_callbac
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "GetRetentionSandboxList", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "getRetentionSandboxList";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, GetRetentionSandboxListExcute,
         GetRetentionSandboxListComplete, static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
@@ -251,6 +254,7 @@ napi_value NapiDlpPermission::GetDLPFileVisitRecord(napi_env env, napi_callback_
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "GetDLPFileVisitRecord", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "getDLPFileAccessRecords";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, GetDLPFileVisitRecordExcute,
         GetDLPFileVisitRecordComplete, static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));

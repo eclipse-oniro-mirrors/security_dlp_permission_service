@@ -105,6 +105,7 @@ napi_value NapiDlpFeature::SetDlpFeature(napi_env env, napi_callback_info cbInfo
     NAPI_CALL(env, napi_create_promise(env, &asyncContextPtr->deferred, &result));
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "SetDlpFeature", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "setDlpFeature";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, SetDlpFeatureExecute, SetDlpFeatureComplete,
         static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));

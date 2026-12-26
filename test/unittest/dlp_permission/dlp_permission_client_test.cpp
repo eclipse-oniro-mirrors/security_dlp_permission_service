@@ -368,3 +368,46 @@ HWTEST_F(DlpPermissionClientTest, GetDlpGatheringPolicy001, TestSize.Level1)
     int32_t ret = client.GetDlpGatheringPolicy(isGathering);
     ASSERT_TRUE(ret != DLP_CALLBACK_SA_WORK_ABNORMAL);
 }
+
+/**
+ * @tc.name: ReportInterfaceCall001
+ * @tc.desc: Test ReportInterfaceCall with empty funcName returns invalid error.
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionClientTest, ReportInterfaceCall001, TestSize.Level1)
+{
+    DLP_LOG_INFO(LABEL, "ReportInterfaceCall001");
+    auto& client = DlpPermissionClient::GetInstance();
+    int32_t ret = client.ReportInterfaceCall("", 100);
+    EXPECT_EQ(ret, DLP_SERVICE_ERROR_VALUE_INVALID);
+}
+
+/**
+ * @tc.name: ReportInterfaceCall002
+ * @tc.desc: Test ReportInterfaceCall with valid funcName (proxy may be null in test, expect error or OK).
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionClientTest, ReportInterfaceCall002, TestSize.Level1)
+{
+    DLP_LOG_INFO(LABEL, "ReportInterfaceCall002");
+    auto& client = DlpPermissionClient::GetInstance();
+    int32_t ret = client.ReportInterfaceCall("generateDlpFileForEnterprise", 100);
+    // Proxy may be null in test context, so expect either OK or service not exist
+    EXPECT_TRUE(ret == DLP_OK || ret == DLP_SERVICE_ERROR_SERVICE_NOT_EXIST);
+}
+
+/**
+ * @tc.name: ReportInterfaceCall003
+ * @tc.desc: Test ReportInterfaceCall with non-whitelisted funcName (client doesn't filter, service does).
+ * @tc.type: FUNC
+ * @tc.require:
+ */
+HWTEST_F(DlpPermissionClientTest, ReportInterfaceCall003, TestSize.Level1)
+{
+    DLP_LOG_INFO(LABEL, "ReportInterfaceCall003");
+    auto& client = DlpPermissionClient::GetInstance();
+    int32_t ret = client.ReportInterfaceCall("unknownFunction", 50);
+    EXPECT_TRUE(ret == DLP_OK || ret == DLP_SERVICE_ERROR_SERVICE_NOT_EXIST);
+}

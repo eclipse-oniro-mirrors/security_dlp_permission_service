@@ -79,6 +79,7 @@ napi_value NapiDlpPermission::InstallDlpSandbox(napi_env env, napi_callback_info
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "InstallDlpSandbox", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "installDLPSandbox";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, InstallDlpSandboxExcute, InstallDlpSandboxComplete,
         static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
@@ -152,6 +153,7 @@ napi_value NapiDlpPermission::UninstallDlpSandbox(napi_env env, napi_callback_in
 
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "UninstallDlpSandbox", NAPI_AUTO_LENGTH, &resource));
+    asyncContext->funcName = "uninstallDLPSandbox";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, UninstallDlpSandboxExcute,
         UninstallDlpSandboxComplete, static_cast<void*>(asyncContext), &(asyncContext->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContext->work));
@@ -203,6 +205,7 @@ napi_value NapiDlpPermission::SetSandboxAppConfig(napi_env env, napi_callback_in
     NAPI_CALL(env, napi_create_promise(env, &asyncContextPtr->deferred, &result));
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "SetSandboxAppConfig", NAPI_AUTO_LENGTH, &resource));
+    asyncContextPtr->funcName = "setSandboxAppConfig";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, SetSandboxAppConfigExecute,
         SetSandboxAppConfigComplete, static_cast<void*>(asyncContextPtr.get()), &(asyncContextPtr->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContextPtr->work));
@@ -251,6 +254,7 @@ napi_value NapiDlpPermission::CleanSandboxAppConfig(napi_env env, napi_callback_
     NAPI_CALL(env, napi_create_promise(env, &asyncContextPtr->deferred, &result));
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "CleanSandboxAppConfig", NAPI_AUTO_LENGTH, &resource));
+    asyncContextPtr->funcName = "cleanSandboxAppConfig";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, CleanSandboxAppConfigExecute,
         CleanSandboxAppConfigComplete, static_cast<void*>(asyncContextPtr.get()), &(asyncContextPtr->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContextPtr->work));
@@ -302,6 +306,7 @@ napi_value NapiDlpPermission::GetSandboxAppConfig(napi_env env, napi_callback_in
     NAPI_CALL(env, napi_create_promise(env, &asyncContextPtr->deferred, &result));
     napi_value resource = nullptr;
     NAPI_CALL(env, napi_create_string_utf8(env, "GetSandboxAppConfig", NAPI_AUTO_LENGTH, &resource));
+    asyncContextPtr->funcName = "getSandboxAppConfig";
     NAPI_CALL(env, napi_create_async_work(env, nullptr, resource, GetSandboxAppConfigExecute,
         GetSandboxAppConfigComplete, static_cast<void*>(asyncContextPtr.get()), &(asyncContextPtr->work)));
     NAPI_CALL(env, napi_queue_async_work(env, asyncContextPtr->work));

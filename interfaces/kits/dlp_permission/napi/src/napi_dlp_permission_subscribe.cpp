@@ -14,12 +14,15 @@
  */
 
 #include "napi_dlp_permission.h"
+#include <algorithm>
 #include <functional>
+#include <set>
 #include <string>
 #include "accesstoken_kit.h"
 #include "application_context.h"
 #include "dlp_fuse_helper.h"
 #include "dlp_file_kits.h"
+#include "dlp_napi_reporter.h"
 #include "dlp_permission.h"
 #include "dlp_permission_log.h"
 #include "dlp_permission_kit.h"
@@ -63,9 +66,11 @@ napi_value NapiDlpPermission::RegisterSandboxChangeCallback(napi_env env, napi_c
     if (!ParseInputToRegister(env, cbInfo, *registerDlpSandboxChangeInfo)) {
         return nullptr;
     }
+    DlpNapiCallScope dfxScope("on");
     int32_t result = DlpPermissionKit::RegisterDlpSandboxChangeCallback(registerDlpSandboxChangeInfo->subscriber);
     if (result != DLP_OK) {
         DLP_LOG_ERROR(LABEL, "RegisterSandboxChangeCallback failed");
+        dfxScope.SetFault(result, GetJsErrMsg(NativeCodeToJsCode(result)));
         DlpNapiThrow(env, result);
         return nullptr;
     }
@@ -89,10 +94,12 @@ napi_value NapiDlpPermission::UnregisterSandboxChangeCallback(napi_env env, napi
     if (!GetUnregisterSandboxParams(env, cbInfo, *asyncContext)) {
         return nullptr;
     }
+    DlpNapiCallScope dfxScope("off");
 
     int32_t result = DlpPermissionKit::UnregisterDlpSandboxChangeCallback(asyncContext->result);
     if (result != DLP_OK) {
         DLP_LOG_ERROR(LABEL, "UnregisterSandboxChangeCallback failed");
+        dfxScope.SetFault(result, GetJsErrMsg(NativeCodeToJsCode(result)));
         DlpNapiThrow(env, result);
         return nullptr;
     }
@@ -141,6 +148,7 @@ napi_value NapiDlpPermission::SubscribeOpenDlpFile(const napi_env env, const nap
         return nullptr;
     }
     std::unique_ptr<OpenDlpFileSubscriberContext> syncContextPtr { syncContext };
+    DlpNapiCallScope dfxScope("on");
     syncContextPtr->env = env;
     syncContextPtr->callbackRef = callback;
     syncContextPtr->subscriber = std::make_shared<OpenDlpFileSubscriberPtr>();
@@ -155,6 +163,7 @@ napi_value NapiDlpPermission::SubscribeOpenDlpFile(const napi_env env, const nap
     int32_t result = DlpPermissionKit::RegisterOpenDlpFileCallback(syncContextPtr->subscriber);
     if (result != DLP_OK) {
         DLP_LOG_ERROR(LABEL, "RegisterOpenDlpFileCallback failed");
+        dfxScope.SetFault(result, GetJsErrMsg(NativeCodeToJsCode(result)));
         DlpNapiThrow(env, result);
         return nullptr;
     }
@@ -172,6 +181,7 @@ napi_value NapiDlpPermission::SubscribeOpenDlpFile(const napi_env env, const nap
         DLP_LOG_ERROR(LABEL, "Wrap js and native option failed");
         syncContextPtr->subscriber->SetValid(false);
         DlpPermissionKit::UnRegisterOpenDlpFileCallback(syncContextPtr->subscriber);
+        dfxScope.SetFault(ERR_JS_INVALID_PARAMETER, GetJsErrMsg(ERR_JS_INVALID_PARAMETER));
         DlpNapiThrow(env, ERR_JS_INVALID_PARAMETER, "Wrap js and native option failed");
         return nullptr;
     }
@@ -226,6 +236,7 @@ napi_value NapiDlpPermission::Subscribe(napi_env env, napi_callback_info cbInfo)
 
 napi_value NapiDlpPermission::UnSubscribeOpenDlpFile(const napi_env env, const napi_value thisVar, napi_ref& callback)
 {
+    DlpNapiCallScope dfxScope("off");
     std::lock_guard<std::mutex> lock(g_lockForOpenDlpFileSubscriber);
     if (callback == nullptr) {
         auto iter = g_openDlpFileSubscribers.begin();
@@ -233,6 +244,7 @@ napi_value NapiDlpPermission::UnSubscribeOpenDlpFile(const napi_env env, const n
             int32_t result = DlpPermissionKit::UnRegisterOpenDlpFileCallback((*iter)->subscriber);
             if (result != DLP_OK) {
                 DLP_LOG_ERROR(LABEL, "UnSubscribeOpenDlpFile failed");
+                dfxScope.SetFault(result, GetJsErrMsg(NativeCodeToJsCode(result)));
                 DlpNapiThrow(env, result);
                 return nullptr;
             }
@@ -250,6 +262,7 @@ napi_value NapiDlpPermission::UnSubscribeOpenDlpFile(const napi_env env, const n
             int32_t result = DlpPermissionKit::UnRegisterOpenDlpFileCallback((*iter)->subscriber);
             if (result != DLP_OK) {
                 DLP_LOG_ERROR(LABEL, "UnSubscribeOpenDlpFile failed");
+                dfxScope.SetFault(result, GetJsErrMsg(NativeCodeToJsCode(result)));
                 DlpNapiThrow(env, result);
                 return nullptr;
             }
